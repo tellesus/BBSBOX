@@ -105,7 +105,7 @@ with closing(sqlite3.connect('/var/lib/bbsbox/node.sqlite')) as database, databa
         installed=json.loads((root/'etc/bbsbox/installation.json').read_text())
         assert installed['node_id']==node and installed['release_id']==original_release
         with closing(sqlite3.connect('file:'+str(root/'var/lib/bbsbox/node.sqlite')+'?mode=ro',uri=True)) as database:
-            assert database.execute('SELECT count(*) FROM core_migrations').fetchone()[0]==22
+            assert database.execute('SELECT count(*) FROM core_migrations').fetchone()[0]==25
             assert database.execute("SELECT count(*) FROM core_command_receipts WHERE command_id='same-id' AND response=?",(b'kept',)).fetchone()[0]==2
             assert database.execute('SELECT revision, background FROM settings_theme WHERE id=1').fetchone()==(1,'#111111')
             assert database.execute('SELECT revision, welcome, menu_order FROM settings_site WHERE id=1').fetchone()==(1,'Welcome neighbors','status,home,account')

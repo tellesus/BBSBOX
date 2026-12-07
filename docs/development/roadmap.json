@@ -512,7 +512,7 @@
         "T06"
       ],
       "gate": "G3",
-      "execution_status": "unstarted"
+      "execution_status": "in_progress"
     },
     {
       "id": "M16",
@@ -541,7 +541,7 @@
         "T11"
       ],
       "gate": "G3",
-      "execution_status": "unstarted"
+      "execution_status": "in_progress"
     },
     {
       "id": "M17",

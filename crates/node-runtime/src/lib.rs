@@ -24,6 +24,7 @@ use std::{
 
 pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
 pub mod cli;
+pub mod federation;
 mod games;
 pub mod operator;
 pub mod release_operator;
@@ -207,6 +208,8 @@ pub fn migrations() -> Vec<Migration> {
     migrations.extend(bbsbox_gatherings::migrations());
     migrations.extend(bbsbox_groups::migrations());
     migrations.extend(bbsbox_files::migrations());
+    migrations.extend(bbsbox_sync::migrations());
+    migrations.extend(bbsbox_pigeon::migrations());
     migrations
 }
 #[derive(Clone, Serialize)]

@@ -2,7 +2,7 @@
 
 Brief revision 1.1.1 · Roadmap baseline 1.1.0 · 2026-11-15 · Locked scope · Product baseline 0.6.0.
 
-**State:** Approved for implementation under U19; unstarted. Runtime and hardware evidence remains pending. U23 schedules slices A–B for public streams in the [neighborhood alpha](../README.md#neighborhood-alpha-schedule), after M15 A–B and starting with the file-based lump export/import. C–E, encrypted-envelope evidence and completion still require complete M15.
+**State:** In progress. Public A–B file lumps have local evidence (see ledger); hardware and CI evidence remain pending. U23 schedules slices A–B for public streams in the [neighborhood alpha](../README.md#neighborhood-alpha-schedule), after M15 A–B and starting with the file-based lump export/import. C–E, encrypted-envelope evidence and completion still require complete M15.
 
 ## Read only this packet
 
@@ -25,7 +25,7 @@ Reuse Rust event/chunk codecs in a small courier executable with local queue/sta
 
 Planned crates/pigeon/, crates/delivery-credit/; courier queue/stamps, package manifests, receiving-delivery attribution, event provenance, signed receipts and private/public count projection.
 
-Paths above are planned implementation locations, not existing code. Consume the contracts in the reading packet; changes to them need affected-consumer updates. A disabled optional module retains its data and does not break unrelated local services.
+`crates/pigeon/` exists; other paths above are planned locations. Consume the contracts in the reading packet; changes to them need affected-consumer updates. A disabled optional module retains its data and does not break unrelated local services.
 
 ## Sequential work slices
 

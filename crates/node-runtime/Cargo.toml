@@ -25,6 +25,9 @@ bbsbox-groups = { path = "../groups" }
 bbsbox-files = { path = "../files" }
 bbsbox-game-host = { path = "../game-host" }
 bbsbox-credentials = { path = "../credentials" }
+bbsbox-sync = { path = "../sync" }
+bbsbox-pigeon = { path = "../pigeon" }
+rusqlite = "0.41"
 tempfile = "3"
 zeroize = "1"
 hex = "0.4"

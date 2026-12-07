@@ -2,7 +2,7 @@
 
 Brief revision 1.1.1 · Roadmap baseline 1.1.0 · 2026-11-15 · Locked scope · Product baseline 0.6.0.
 
-**State:** Approved for implementation under U19; unstarted. Runtime and hardware evidence remains pending. U23 schedules public slices A–B for the [neighborhood alpha](../README.md#neighborhood-alpha-schedule) ahead of M13/M14. Slice C and completion still require them.
+**State:** In progress. Public A–B library and operator path have local evidence (see ledger); HTTPS adapter, hardware and CI evidence remain pending. U23 schedules public slices A–B for the [neighborhood alpha](../README.md#neighborhood-alpha-schedule) ahead of M13/M14. Slice C and completion still require them.
 
 ## Read only this packet
 
@@ -25,7 +25,7 @@ Use a transport adapter over explicit offline IP peer links, authenticated by pi
 
 Planned crates/sync/; peer sessions, subscriptions, inventories, persistent inbox/outbox and gap requests. Does not own radio routing, event reducers or group keys.
 
-Paths above are planned implementation locations, not existing code. Consume the contracts in the reading packet; changes to them need affected-consumer updates. A disabled optional module retains its data and does not break unrelated local services.
+`crates/sync/` exists; other paths above are planned locations. Consume the contracts in the reading packet; changes to them need affected-consumer updates. A disabled optional module retains its data and does not break unrelated local services.
 
 ## Sequential work slices
 

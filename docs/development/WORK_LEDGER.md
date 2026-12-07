@@ -1,6 +1,6 @@
 # Development work ledger
 
-Version 1.1.0 · 2026-10-25 · Locked roadmap. M01–M12 software providers Complete. M00 and M13 In progress. Other modules Unstarted. Execution updated 2026-11-08.
+Version 1.1.0 · 2026-10-25 · Locked roadmap. M01–M12 software providers Complete. M00, M13, M15 and M16 In progress. Other modules Unstarted. Execution updated 2026-11-08.
 
 Evidence log — not an independent source of scope authority. Current choices live in the canonical roadmap and user instructions.
 
@@ -23,8 +23,8 @@ Design review is complete and the first M00 prototype has real local implementat
 | [M11](modules/M11-local-games.md) | Approved | Complete | A–C and signed game/core replacement, update and rollback pass CI 42310888214 | G1 physical/phone checks are due. M18 owns cross-node portability |
 | [M13](modules/M13-encrypted-forums.md) | Approved | In progress | A: governance/create/reply admission pass Linux CI 42525314220; client persistence passes Windows CI 42523423248 | Paused under U23 at the signed-client checkpoint. After GA: pinned TLS/pairing, then remaining application actions, runtime and trusted client integration |
 | [M14](modules/M14-complaints-moderation.md) | Approved | Unstarted | No runtime evidence | Begin A after applicable prerequisite evidence |
-| [M15](modules/M15-selected-federation.md) | Approved | Unstarted | No runtime evidence | U23: begin public slices A–B after G1 device acceptance; C waits for M13/M14 |
-| [M16](modules/M16-pigeons-lump-drops.md) | Approved | Unstarted | No runtime evidence | U23: begin public slices A–B after M15 A–B; C–E wait for complete M15 |
+| [M15](modules/M15-selected-federation.md) | Approved | In progress | Public A–B library and operator path: 8 sync tests, local only (2026-12-07) | HTTPS peer adapter on the running node; C waits for M13/M14 |
+| [M16](modules/M16-pigeons-lump-drops.md) | Approved | In progress | Public A–B file lumps, receipts and courier inspect tool: 4 lump tests + operator round trip, local only (2026-12-07) | Shared-board web pages for the GA check; C–E wait for complete M15 |
 | [M17](modules/M17-peer-trust.md) | Approved | Unstarted | No runtime evidence | Begin A after applicable prerequisite evidence |
 | [M18](modules/M18-game-passports.md) | Approved | Unstarted | No runtime evidence | Begin A after applicable prerequisite evidence |
 | [M19](modules/M19-neighborhood-pilot.md) | Approved | Unstarted | No runtime evidence | Begin A after applicable prerequisite evidence |
@@ -808,3 +808,18 @@ A status review found M01–M12 confirmed only in CI and one workstation, with n
 M13 pauses at runtime checkpoint `053647e` and its verification-only follow-up. Its recorded next steps are unchanged: pinned node TLS and device pairing, then real MLS state/application integration, production bootstrap/key enrollment and update UI.
 
 Next bounded slice: G1 device acceptance. Choose the reused computer and router, install from signed offline media, then record equipment, firmware, phone models/browsers and each AC result here. A failed check blocks only the claims that depend on it.
+
+
+## 2026-12-07 — M15/M16 public slices A–B (local evidence)
+
+Module/slice: M15 A–B and M16 A–B, public streams only, under U23. Baseline 1.1.0; C02 v1.4.1 and C03 v1.0.0 unchanged. No encrypted forum, case or credit behavior is included.
+
+Included behavior. `bbsbox-discussions` adds selected shared public boards (`discussions.shared`, migration 3): resource `shared/<origin node>/<slug>`, audience `public`, distribution shared. Only the origin node can create a board; any node attests its own accounts' threads and replies. The new `bbsbox-sync` crate pins peers by node key after a fingerprint comparison, keeps per-peer subscriptions enforced on both sides, and runs signed sessions: every request is signed by the sender and names the pinned recipient, every response binds the request hash, and a session counter blocks replay. The handshake advertises exchange protocol, signed-event major/minor, module versions and scopes; an incompatible core is refused with a reason and an incompatible module is declined while others continue. Exchange is per-stream sequence summaries, bounded inventories, explicit want requests and 1 MiB chunks, each committed separately. All carriage uses one importer that refuses unsubscribed scopes before retention, then stages and settles missing predecessors and dependencies.
+
+The new `bbsbox-pigeon` crate writes and reads lump files: a manifest signed by the origin node binds format, protocol, stamp `(origin, incarnation, dispatch)`, destinations, scopes, modules and each 256 KiB chunk's hash and length. Truncated or damaged copies import every intact chunk and later copies resume. Reusing a stamp for different bytes, a lump for another node and an unpinned origin are refused. Receivers sign receipts with results and their per-stream summary; applying one at the origin makes the next lump incremental. `bbsbox-pigeon inspect` lets a courier verify a lump or receipt with no database. `bbsbox-node` gains cold operator commands (`sync-*`, `shared-board*`, `lump-*`); M12 backups cover the new tables.
+
+Evidence: `cargo test --workspace --locked` passes 263 tests on Linux, including 8 exchange tests (AC05 selection, two-way exchange, unsubscribe/disable retention, replay/tamper refusal, interrupted resume, reordered three-node relay, refusal before retention, mixed versions), 4 lump tests and the two-node operator round trip. Strict clippy passes. CI and device runs have not happened yet.
+
+Limitations: online exchange is a library with an in-process transport; the HTTPS adapter on the running node, and TLS pinning of node certificates, are next. Shared boards have no web pages yet, so the GA check cannot run. Edits and withdrawals of shared posts, delivering-person attribution and Lump Drop credit (M16 C), multi-hop handoff (E) and M14 suppression on sync responses remain open. M15 and M16 stay In progress.
+
+Next slice: HTTPS peer route and `sync-exchange` command on the running node, then shared-board pages, then the GA check.

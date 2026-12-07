@@ -470,12 +470,15 @@ dependencies = [
  "bbsbox-identity",
  "bbsbox-mail",
  "bbsbox-maintenance",
+ "bbsbox-pigeon",
  "bbsbox-profiles",
  "bbsbox-settings",
  "bbsbox-social",
  "bbsbox-storage",
+ "bbsbox-sync",
  "hex",
  "rand_core",
+ "rusqlite",
  "rustls",
  "serde",
  "serde_json",
@@ -484,6 +487,25 @@ dependencies = [
  "tokio",
  "tokio-util",
  "tower",
+ "zeroize",
+]
+
+[[package]]
+name = "bbsbox-pigeon"
+version = "0.1.0"
+dependencies = [
+ "bbsbox-discussions",
+ "bbsbox-event-codec",
+ "bbsbox-event-core",
+ "bbsbox-identity",
+ "bbsbox-storage",
+ "bbsbox-sync",
+ "ed25519-dalek",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
  "zeroize",
 ]
 
@@ -560,6 +582,26 @@ dependencies = [
  "sha2 0.10.9",
  "tempfile",
  "tokio",
+]
+
+[[package]]
+name = "bbsbox-sync"
+version = "0.1.0"
+dependencies = [
+ "bbsbox-credentials",
+ "bbsbox-discussions",
+ "bbsbox-event-codec",
+ "bbsbox-event-core",
+ "bbsbox-identity",
+ "bbsbox-storage",
+ "ciborium",
+ "ed25519-dalek",
+ "rand_core",
+ "rusqlite",
+ "serde",
+ "sha2 0.10.9",
+ "tempfile",
+ "zeroize",
 ]
 
 [[package]]

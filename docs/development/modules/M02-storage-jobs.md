@@ -2,11 +2,11 @@
 
 Brief revision 1.1.7 · Roadmap baseline 1.1.0 · 2026-11-03 · Product baseline 0.6.0.
 
-**State:** Complete as a provider under U22. Storage/recovery providers pass Windows/Linux and load checks; bounded registry-prefix inspection passes locally. Consume C01 v1.5.0. Consumer integration and release gates remain downstream.
+**State:** tracked in [STATUS](../../../STATUS.md). Consumes C01 v1.5.0.
 
 ## Read only this packet
 
-[START_HERE](../START_HERE.md), this brief, and [C01](../contracts/C01-storage-runtime.md).
+This brief, and [C01](../contracts/C01-storage-runtime.md).
 Look up only decision rows T02, T14 in [DECISIONS](../DECISIONS.md). Dependency briefs are not required reading if their contract/evidence is current.
 
 **Source scope:** R05, R07, R12, P04, P06, AC01, AC07, AC15. **Target gate:** G1. Scope summaries below preserve these source IDs; reconcile conflicts with the current product requirements and user instructions.
@@ -49,4 +49,4 @@ SQLite WAL with synchronous=FULL, one bounded writer, transactional outbox and e
 
 Evidence covers command/job/upload crashes, interrupted migrations with spilled WAL frames, fencing, retries, bounded/fair scheduling, disk floors, collection and real WAL-aware core restore. Windows/Linux checks and concurrent-workload results are in WORK_LEDGER. M12 owns full-node backup/recovery; consumers own integration. Full AC07/AC15 remain pending.
 
-Record completed slices, approved ADRs, contract/schema revisions, evidence and commit, remaining limitations and next slice in [WORK_LEDGER](../WORK_LEDGER.md). Existing scopes are approved. Every design, goal or feature change updates affected roadmap canon before completion; follow START_HERE. See [coverage](../COVERAGE.md) when changing source IDs.
+When a slice lands, update [STATUS](../../../STATUS.md). If it changes behavior or an interface described in this brief, a contract or the product spec, update that document in the same PR.

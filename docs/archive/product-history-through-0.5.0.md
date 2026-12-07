@@ -1,6 +1,6 @@
 # Product history through v0.5.0
 
-Historical archive — not canon. These records describe earlier decisions and wording, including superseded proposal statuses. Use the [current roadmap](../development/README.md) and the user’s latest applicable instructions for current direction. Section numbers are preserved for source references.
+Historical archive — not canon. These records describe earlier decisions and wording, including superseded proposal statuses. Use the [current roadmap](process-2026-11/locked-roadmap-index.md) and the user’s latest applicable instructions for current direction. Section numbers are preserved for source references.
 
 ## 17. Decision corrections and change history
 

@@ -23,7 +23,7 @@ The sender passes the following concatenated bytes to MLS before encrypting the 
 
 The C02 signature binds the detached ciphertext hash and length. Recipients compare the unverified MLS group ID, epoch, application framing and authenticated-data field with the outer record before processing. After MLS verification they compare the authenticated data again and verify that the MLS leaf matches the authorized device for that epoch. Host admission separately checks the public governance chain, resource permission and distribution policy. Passing the framing check alone grants no membership, delivery credit or permission to share.
 
-The [fixed test vector](../crates/private-forum/tests/outer.rs) verifies the exact authenticated-data bytes. The [pinned OpenMLS fixture](../spikes/m00/mls/tests/async_groups.rs) checks that a relabeled ciphertext fails without consuming the original message.
+The [fixed test vector](../crates/private-forum/tests/outer.rs) verifies the exact authenticated-data bytes. The [pinned OpenMLS fixture](../client/mls/tests/async_groups.rs) checks that a relabeled ciphertext fails without consuming the original message.
 
 ## Owner authorization
 

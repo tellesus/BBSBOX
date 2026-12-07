@@ -117,6 +117,8 @@ On the signed appliance, `backup_node.py` captures the complete game profile whe
 
 ## Router/AP settings for the G1 hardware check
 
+Step-by-step instructions and a results sheet for the first physical run are in [G1_FIELD_TEST.md](G1_FIELD_TEST.md).
+
 Use an isolated local SSID bridged to the node's client interface. For the current example profile:
 
 | Setting | Local reference value |

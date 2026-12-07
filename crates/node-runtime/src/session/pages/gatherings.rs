@@ -421,11 +421,16 @@ fn editor(state: &Sessions, csrf: &str, item: Option<Gathering>) -> Response {
     let zone = detail.map_or("UTC", |item| item.schedule.zone());
     let _ = write!(
         fields,
-        "<label>Title <input name=\"title\" maxlength=\"160\" value=\"{}\" required></label><label>Place <input name=\"place\" maxlength=\"400\" value=\"{}\" required></label><label>Local date and time <input type=\"datetime-local\" name=\"local\" value=\"{}\" required></label><label>Time zone <input name=\"zone\" maxlength=\"96\" value=\"{}\" required></label><p>Use a time zone name such as America/Chicago.</p><label>If the time occurs twice <select name=\"occurrence\"><option value=\"\">Choose if needed</option><option value=\"first\">First occurrence</option><option value=\"second\">Second occurrence</option></select></label><label>Description <textarea name=\"description\" maxlength=\"16384\" rows=\"6\">\n{}</textarea></label>",
+        "<label>Title <input name=\"title\" maxlength=\"160\" value=\"{}\" required></label><label>Place <input name=\"place\" maxlength=\"400\" value=\"{}\" required></label><label>Local date and time <input type=\"datetime-local\" name=\"local\" value=\"{}\" required></label><label>Time zone <input name=\"zone\" maxlength=\"96\" value=\"{}\"{} required></label><p>Use a time zone name such as America/Chicago.</p><label>If the time occurs twice <select name=\"occurrence\"><option value=\"\">Choose if needed</option><option value=\"first\">First occurrence</option><option value=\"second\">Second occurrence</option></select></label><label>Description <textarea name=\"description\" maxlength=\"16384\" rows=\"6\">\n{}</textarea></label>",
         escape(title),
         escape(place),
         escape(date),
         escape(zone),
+        if item.is_none() {
+            " data-device-zone"
+        } else {
+            ""
+        },
         escape(description)
     );
     let mut content = String::from("<p><a href=\"/events/\">Events</a></p>");

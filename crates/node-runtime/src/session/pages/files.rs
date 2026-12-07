@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Local file areas and SysOp permission settings.
 use super::{
-    RequestOrigin, Sessions, check_origin, escape, form, form_access, html, password, template,
-    token,
+    RequestOrigin, Sessions, check_origin, command_nonce, escape, form, form_access, html,
+    password, template, token,
 };
 use axum::{
     Extension, Form, Router,
@@ -171,8 +171,9 @@ async fn area(
     }
     let _ = write!(
         content,
-        "<p>{} of {} bytes used.</p>",
-        area.used, area.policy.quota
+        "<p>{} of {} used.</p>",
+        size_text(area.used),
+        size_text(area.policy.quota)
     );
     if area.policy.upload.allows(&account) {
         transfers::upload_form(&mut content, slug, &csrf);
@@ -184,18 +185,17 @@ async fn area(
             let id = entry.id;
             let _ = write!(
                 content,
-                "<article><h2><a href=\"/files/download/{id}/\">{}</a></h2><p>{} bytes · {}</p>",
+                "<article><h2><a href=\"/files/download/{id}/\">{}</a></h2><p>{} · {}</p>",
                 escape(&entry.filename),
-                entry.size,
+                size_text(entry.size),
                 escape(&entry.media_type)
             );
             if account.role == Role::Sysop || account.id.bytes() == &entry.owner {
-                form(
-                    &mut content,
-                    &format!("/files/remove/{id}/"),
-                    &csrf,
-                    "Remove file",
-                    "",
+                let request = command_nonce();
+                let _ = write!(
+                    content,
+                    "<form action=\"/files/remove/{id}/\" method=\"post\" data-confirm=\"Remove this file for everyone?\"><input type=\"hidden\" name=\"csrf\" value=\"{csrf}\"><input type=\"hidden\" name=\"request\" value=\"{request}\"><button type=\"submit\">Remove file</button></form>",
+                    csrf = csrf.as_str()
                 );
             }
             content.push_str("</article>");
@@ -426,5 +426,14 @@ fn status(error: Error) -> StatusCode {
             StatusCode::SERVICE_UNAVAILABLE
         }
         _ => StatusCode::INTERNAL_SERVER_ERROR,
+    }
+}
+
+fn size_text(bytes: impl TryInto<u64>) -> String {
+    let bytes: u64 = bytes.try_into().unwrap_or(0);
+    match bytes {
+        0..1024 => format!("{bytes} bytes"),
+        1024..1_048_576 => format!("{:.1} KiB", bytes as f64 / 1024.0),
+        _ => format!("{:.1} MiB", bytes as f64 / 1_048_576.0),
     }
 }

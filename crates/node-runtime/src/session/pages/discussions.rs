@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Browser entry for local signed discussion boards.
 use super::{
-    RequestOrigin, Sessions, check_origin, current_account, escape, event_id, event_key, form,
-    form_access, html, template, token,
+    RequestOrigin, Sessions, check_origin, current_account, event_id, event_key, form, form_access,
+    html, template, text, token, trusted,
 };
 use axum::{
     Extension, Form, Router,
@@ -15,8 +15,8 @@ use bbsbox_discussions::{self as boards, Change};
 use bbsbox_event_codec::EventId;
 use bbsbox_identity::Role;
 use bbsbox_storage::{Command, disk::Class, writer::Priority};
+use maud::{Markup, html as markup};
 use serde::Deserialize;
-use std::fmt::Write;
 
 const TEMPLATE: &str = include_str!("../../../../../web/shell/compiled/discussions.html");
 const PAGE_SIZE: usize = 100;
@@ -46,14 +46,14 @@ pub(super) fn routes() -> Router<Sessions> {
         )
 }
 
-fn render(state: &Sessions, status: StatusCode, title: &str, content: &str) -> Response {
+fn render(state: &Sessions, status: StatusCode, title: &str, content: Markup) -> Response {
     html(
         status,
         template(
             state,
             TEMPLATE,
             &[
-                ("DISCUSSIONS_TITLE", &escape(title)),
+                ("DISCUSSIONS_TITLE", text(title)),
                 ("DISCUSSIONS_CONTENT", content),
             ],
         ),
@@ -85,8 +85,11 @@ fn problem(state: &Sessions, status: StatusCode) -> Response {
         ),
         _ => ("Discussions unavailable", "Try again shortly."),
     };
-    let body = format!("<p>{message}</p><p><a href=\"/discussions/\">Discussions</a></p>");
-    render(state, status, title, &body)
+    let body = markup! {
+        p { (message) }
+        p { a href="/discussions/" { "Discussions" } }
+    };
+    render(state, status, title, body)
 }
 
 async fn read<T: Send + 'static>(
@@ -139,40 +142,34 @@ async fn list(
         Ok(rows) => rows,
         Err(status) => return problem(&state, status),
     };
-    let mut content = String::new();
-    if rows.is_empty() {
-        content.push_str("<p>No boards to show.</p>");
-    } else {
-        content.push_str("<ul>");
-        for row in &rows {
-            let _ = write!(
-                content,
-                "<li><a href=\"/discussions/{}/\">{}</a></li>",
-                row.slug,
-                escape(&row.title)
-            );
-        }
-        content.push_str("</ul>");
-        if rows.len() == PAGE_SIZE {
-            let _ = write!(
-                content,
-                "<p><a href=\"?after={}\">More boards</a></p>",
-                rows.last().expect("full page").slug
-            );
-        }
-    }
-    if let Some((account, csrf)) = form_access(&state, &headers).await
-        && account.role == Role::Sysop
-    {
-        form(
-            &mut content,
+    let create = match form_access(&state, &headers).await {
+        Some((account, csrf)) if account.role == Role::Sysop => Some(form(
             "/discussions/",
             &csrf,
             "Create board",
-            "<label>Board title <input name=\"title\" maxlength=\"120\" required></label><label>Board address <input name=\"board\" pattern=\"[a-z0-9-]+\" maxlength=\"32\" required></label>",
-        );
-    }
-    render(&state, StatusCode::OK, "Discussions", &content)
+            markup! {
+                label { "Board title " input name="title" maxlength="120" required; }
+                label { "Board address " input name="board" pattern="[a-z0-9-]+" maxlength="32" required; }
+            },
+        )),
+        _ => None,
+    };
+    let content = markup! {
+        @if rows.is_empty() {
+            p { "No boards to show." }
+        } @else {
+            ul {
+                @for row in &rows {
+                    li { a href={ "/discussions/" (row.slug) "/" } { (row.title) } }
+                }
+            }
+            @if rows.len() == PAGE_SIZE {
+                p { a href={ "?after=" (rows.last().expect("full page").slug) } { "More boards" } }
+            }
+        }
+        @if let Some(create) = create { (create) }
+    };
+    render(&state, StatusCode::OK, "Discussions", content)
 }
 
 async fn board(
@@ -198,43 +195,42 @@ async fn board(
         Ok(result) => result,
         Err(status) => return problem(&state, status),
     };
-    let mut content = String::from("<p><a href=\"/discussions/\">All boards</a></p>");
-    if rows.is_empty() {
-        content.push_str("<p>No threads to show.</p>");
-    } else {
-        content.push_str("<ul>");
-        for row in &rows {
-            let _ = write!(
-                content,
-                "<li><a href=\"/discussions/{board}/{}/\">{}</a> · {}</li>",
-                event_key(row.id),
-                escape(&row.title),
-                escape(&row.username)
-            );
-        }
-        content.push_str("</ul>");
-        if rows.len() == PAGE_SIZE {
-            let last = rows.last().expect("full page");
-            let _ = write!(
-                content,
-                "<p><a href=\"?time={}&amp;id={}\">Older threads</a></p>",
-                last.created_at,
-                event_key(last.id)
-            );
-        }
-    }
-    if let Some((_, csrf)) = form_access(&state, &headers).await {
+    let start = form_access(&state, &headers).await.map(|(_, csrf)| {
         form(
-            &mut content,
             &format!("/discussions/{board}/new/"),
             &csrf,
             "Start thread",
-            "<label>Title <input name=\"title\" maxlength=\"120\" required></label><label>Post <textarea name=\"text\" rows=\"6\" required></textarea></label>",
-        );
-    } else {
-        content.push_str("<p><a href=\"/login/\">Sign in</a> to start a thread.</p>");
-    }
-    render(&state, StatusCode::OK, &title, &content)
+            markup! {
+                label { "Title " input name="title" maxlength="120" required; }
+                label { "Post " textarea name="text" rows="6" required {} }
+            },
+        )
+    });
+    let content = markup! {
+        p { a href="/discussions/" { "All boards" } }
+        @if rows.is_empty() {
+            p { "No threads to show." }
+        } @else {
+            ul {
+                @for row in &rows {
+                    li {
+                        a href={ "/discussions/" (board) "/" (event_key(row.id)) "/" } { (row.title) }
+                        " · " (row.username)
+                    }
+                }
+            }
+            @if rows.len() == PAGE_SIZE {
+                @let last = rows.last().expect("full page");
+                p { a href={ "?time=" (last.created_at) "&id=" (event_key(last.id)) } { "Older threads" } }
+            }
+        }
+        @if let Some(start) = start {
+            (start)
+        } @else {
+            p { a href="/login/" { "Sign in" } " to start a thread." }
+        }
+    };
+    render(&state, StatusCode::OK, &title, content)
 }
 
 async fn thread(
@@ -264,9 +260,9 @@ async fn thread(
             .into_iter()
             .map(|post| {
                 let rendered = if post.withdrawn {
-                    "<p>Post withdrawn.</p>".to_owned()
+                    markup! { p { "Post withdrawn." } }
                 } else {
-                    boards::render_markdown(&post.text)
+                    trusted(boards::render_markdown(&post.text))
                 };
                 (post, rendered)
             })
@@ -278,72 +274,64 @@ async fn thread(
         Ok(result) => result,
         Err(status) => return problem(&state, status),
     };
-    let mut content = format!("<p><a href=\"/discussions/{board}/\">Back to board</a></p>");
-    if focus.is_some() || cursor.is_some() {
-        let _ = write!(
-            content,
-            "<p><a href=\"/discussions/{board}/{key}/\">Start of thread</a></p>"
-        );
-    }
-    let mut parents = format!("<option value=\"{key}\">Thread opener</option>");
     let access = form_access(&state, &headers).await;
-    for (row, rendered) in &rows {
-        let post = event_key(row.id);
-        let _ = write!(
-            content,
-            "<article id=\"post-{post}\"><h2>{}</h2>",
-            escape(&row.username)
-        );
-        if let Some(parent) = row.parent {
-            let parent_key = event_key(parent);
-            let _ = write!(
-                content,
-                "<p><a href=\"?focus={parent_key}#post-{parent_key}\">Parent post</a></p>"
-            );
-            let _ = write!(
-                parents,
-                "<option value=\"{post}\">{} · {}</option>",
-                escape(&row.username),
-                &post[..8]
-            );
-        }
-        content.push_str(rendered);
-        if !row.withdrawn
-            && access
-                .as_ref()
-                .is_some_and(|(account, _)| account.username == row.username)
-        {
-            let _ = write!(
-                content,
-                "<p><a href=\"/discussions/{board}/{key}/{post}/edit/\">Edit or withdraw post</a></p>"
-            );
-        }
-        content.push_str("</article>");
-    }
-    if rows.len() == boards::POST_PAGE_SIZE {
-        let last = &rows.last().expect("full page").0;
-        let _ = write!(
-            content,
-            "<p><a href=\"?time={}&amp;id={}\">More replies</a></p>",
-            last.created_at,
-            event_key(last.id)
-        );
-    }
-    if let Some((_, csrf)) = access {
-        let fields = format!(
-            "<label>Reply to <select name=\"parent\">{parents}</select></label><label>Reply <textarea name=\"text\" rows=\"6\" required></textarea></label>"
-        );
+    let reply = access.as_ref().map(|(_, csrf)| {
+        let fields = markup! {
+            label {
+                "Reply to "
+                select name="parent" {
+                    option value=(key) { "Thread opener" }
+                    @for (row, _) in &rows {
+                        @if row.parent.is_some() {
+                            @let post = event_key(row.id);
+                            option value=(post) { (row.username) " · " (&post[..8]) }
+                        }
+                    }
+                }
+            }
+            label { "Reply " textarea name="text" rows="6" required {} }
+        };
         form(
-            &mut content,
             &format!("/discussions/{board}/{key}/reply/"),
-            &csrf,
+            csrf,
             "Post reply",
-            &fields,
-        );
-    } else {
-        content.push_str("<p><a href=\"/login/\">Sign in</a> to reply.</p>");
-    }
-    render(&state, StatusCode::OK, &title, &content)
+            fields,
+        )
+    });
+    let content = markup! {
+        p { a href={ "/discussions/" (board) "/" } { "Back to board" } }
+        @if focus.is_some() || cursor.is_some() {
+            p { a href={ "/discussions/" (board) "/" (key) "/" } { "Start of thread" } }
+        }
+        @for (row, rendered) in &rows {
+            @let post = event_key(row.id);
+            article id={ "post-" (post) } {
+                h2 { (row.username) }
+                @if let Some(parent) = row.parent {
+                    @let parent_key = event_key(parent);
+                    p { a href={ "?focus=" (parent_key) "#post-" (parent_key) } { "Parent post" } }
+                }
+                (rendered)
+                @if !row.withdrawn
+                    && access
+                        .as_ref()
+                        .is_some_and(|(account, _)| account.username == row.username)
+                {
+                    p { a href={ "/discussions/" (board) "/" (key) "/" (post) "/edit/" } { "Edit or withdraw post" } }
+                }
+            }
+        }
+        @if rows.len() == boards::POST_PAGE_SIZE {
+            @let last = &rows.last().expect("full page").0;
+            p { a href={ "?time=" (last.created_at) "&id=" (event_key(last.id)) } { "More replies" } }
+        }
+        @if let Some(reply) = reply {
+            (reply)
+        } @else {
+            p { a href="/login/" { "Sign in" } " to reply." }
+        }
+    };
+    render(&state, StatusCode::OK, &title, content)
 }
 
 #[derive(Deserialize)]
@@ -400,32 +388,23 @@ async fn editor(
         return problem(&state, StatusCode::CONFLICT);
     }
     let target = format!("/discussions/{board}/{thread}/{post}");
-    let revision = format!(
-        "<input type=\"hidden\" name=\"previous\" value=\"{}\">",
-        event_key(current.revision)
-    );
-    let fields = format!(
-        "{revision}<label>Post <textarea name=\"text\" rows=\"8\" required>\n{}</textarea></label>",
-        escape(&current.text)
-    );
-    let mut content = format!(
-        "<p><a href=\"/discussions/{board}/{thread}/?focus={post}#post-{post}\">Return to post</a></p>"
-    );
-    form(
-        &mut content,
-        &format!("{target}/edit/"),
-        &csrf,
-        "Save edit",
-        &fields,
-    );
-    form(
-        &mut content,
-        &format!("{target}/withdraw/"),
-        &csrf,
-        "Withdraw post",
-        &revision,
-    );
-    render(&state, StatusCode::OK, "Edit post", &content)
+    let revision = markup! {
+        input type="hidden" name="previous" value=(event_key(current.revision));
+    };
+    let content = markup! {
+        p { a href={ "/discussions/" (board) "/" (thread) "/?focus=" (post) "#post-" (post) } { "Return to post" } }
+        (form(
+            &format!("{target}/edit/"),
+            &csrf,
+            "Save edit",
+            markup! {
+                (revision)
+                label { "Post " textarea name="text" rows="8" required { "\n" (current.text) } }
+            },
+        ))
+        (form(&format!("{target}/withdraw/"), &csrf, "Withdraw post", revision.clone()))
+    };
+    render(&state, StatusCode::OK, "Edit post", content)
 }
 
 async fn edit(

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Validated node theme preview and revision-checked publication.
 use super::{
-    RequestOrigin, STYLE, Sessions, check_origin, html, password, sysop_csrf, template, token,
+    RequestOrigin, STYLE, Sessions, check_origin, html, password, sysop_csrf, template, text, token,
 };
 use axum::{
     Extension, Form, Router,
@@ -87,18 +87,18 @@ fn render(
     message: &str,
     preview: bool,
 ) -> Response {
-    let [background, text, accent, secondary] = theme.palette.colors();
+    let [background, foreground, accent, secondary] = theme.palette.colors();
     let mut body = template(
         state,
         TEMPLATE,
         &[
-            ("THEME_STATUS", message),
-            ("THEME_REVISION", &theme.revision.to_string()),
-            ("CSRF", csrf),
-            ("BACKGROUND", background),
-            ("TEXT", text),
-            ("ACCENT", accent),
-            ("SECONDARY", secondary),
+            ("THEME_STATUS", text(message)),
+            ("THEME_REVISION", text(&theme.revision.to_string())),
+            ("CSRF", text(csrf)),
+            ("BACKGROUND", text(background)),
+            ("TEXT", text(foreground)),
+            ("ACCENT", text(accent)),
+            ("SECONDARY", text(secondary)),
         ],
     );
     if preview {

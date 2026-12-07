@@ -8,6 +8,7 @@ use axum::{
     response::{IntoResponse, Redirect, Response},
     routing::get,
 };
+use maud::html as markup;
 use serde::Deserialize;
 use zeroize::Zeroizing;
 
@@ -24,20 +25,24 @@ async fn list(State(state): State<Sessions>, headers: HeaderMap) -> Response {
             template(
                 &state,
                 TEMPLATE,
-                &[("GAMES_CONTENT", "<p>Section unavailable</p>")],
+                &[("GAMES_CONTENT", markup! { p { "Section unavailable" } })],
             ),
         );
     }
     let Some((_, csrf)) = form_access(&state, &headers).await else {
         return Redirect::to("/login/").into_response();
     };
-    let content = format!(
-        "<h2>Dungeon demo</h2><p>Two local players take turns exploring.</p><form method=\"post\" action=\"/games/\"><input type=\"hidden\" name=\"csrf\" value=\"{}\"><button type=\"submit\">Open game</button></form>",
-        csrf.as_str()
-    );
+    let content = markup! {
+        h2 { "Dungeon demo" }
+        p { "Two local players take turns exploring." }
+        form method="post" action="/games/" {
+            input type="hidden" name="csrf" value=(csrf.as_str());
+            button type="submit" { "Open game" }
+        }
+    };
     html(
         StatusCode::OK,
-        template(&state, TEMPLATE, &[("GAMES_CONTENT", &content)]),
+        template(&state, TEMPLATE, &[("GAMES_CONTENT", content)]),
     )
 }
 

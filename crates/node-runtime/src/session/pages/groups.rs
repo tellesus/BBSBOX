@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Local clan and cohort directory, profiles and roster settings.
 use super::{
-    RequestOrigin, Sessions, check_origin, escape, form, form_access, html, password, template,
-    token,
+    RequestOrigin, Sessions, check_origin, form, form_access, html, password, template, text,
+    token, trusted,
 };
 use axum::{
     Extension, Form, Router,
@@ -14,8 +14,8 @@ use axum::{
 use bbsbox_groups::{self as groups, Details, Error, Group, GroupId, Kind, Role};
 use bbsbox_identity::LocalAccountId;
 use bbsbox_storage::{Command, disk::Class, open_reader, writer::Priority};
+use maud::{Markup, html as markup};
 use serde::Deserialize;
-use std::fmt::Write;
 use zeroize::Zeroizing;
 
 const TEMPLATE: &str = include_str!("../../../../../web/shell/compiled/groups.html");
@@ -40,16 +40,13 @@ pub(super) fn routes() -> Router<Sessions> {
         )
 }
 
-fn page(state: &Sessions, status: StatusCode, title: &str, content: &str) -> Response {
+fn page(state: &Sessions, status: StatusCode, title: &str, content: Markup) -> Response {
     html(
         status,
         template(
             state,
             TEMPLATE,
-            &[
-                ("GROUPS_TITLE", &escape(title)),
-                ("GROUPS_CONTENT", content),
-            ],
+            &[("GROUPS_TITLE", text(title)), ("GROUPS_CONTENT", content)],
         ),
     )
 }
@@ -70,7 +67,7 @@ fn problem(state: &Sessions, status: StatusCode) -> Response {
         state,
         status,
         title,
-        "<p><a href=\"/groups/\">Group directory</a></p>",
+        markup! { p { a href="/groups/" { "Group directory" } } },
     )
 }
 
@@ -111,36 +108,41 @@ async fn directory(
             )?)
         })
         .await?;
-    let mut content = String::from(
-        "<p><a href=\"/groups/new/\">Create a group</a> · <a href=\"/groups/invitations/\">Your group invitations</a></p><p><a href=\"/groups/\">All groups</a> · <a href=\"?kind=clan\">Clans</a> · <a href=\"?kind=cohort\">Cohorts</a></p>",
-    );
-    if rows.is_empty() {
-        content.push_str("<p>No groups to show.</p>");
-    } else {
-        content.push_str("<ul>");
-        for row in rows.iter().take(groups::PAGE_SIZE) {
-            let _ = write!(
-                content,
-                "<li><a href=\"/groups/{}/\">{}</a> · {}</li>",
-                row.id,
-                escape(&row.name),
-                kind_name(row.kind)
-            );
+    let content = markup! {
+        p {
+            a href="/groups/new/" { "Create a group" }
+            " · "
+            a href="/groups/invitations/" { "Your group invitations" }
         }
-        content.push_str("</ul>");
-        if let Some(last) = rows
-            .get(groups::PAGE_SIZE - 1)
-            .filter(|_| rows.len() > groups::PAGE_SIZE)
-        {
-            let filter = kind.map_or_else(String::new, |kind| format!("&amp;kind={}", kind.key()));
-            let _ = write!(
-                content,
-                "<p><a href=\"?before={}{filter}\">More groups</a></p>",
-                last.sequence
-            );
+        p {
+            a href="/groups/" { "All groups" }
+            " · "
+            a href="?kind=clan" { "Clans" }
+            " · "
+            a href="?kind=cohort" { "Cohorts" }
         }
-    }
-    Ok(page(&state, StatusCode::OK, "Groups", &content))
+        @if rows.is_empty() {
+            p { "No groups to show." }
+        } @else {
+            ul {
+                @for row in rows.iter().take(groups::PAGE_SIZE) {
+                    li { a href={ "/groups/" (row.id) "/" } { (row.name) } " · " (kind_name(row.kind)) }
+                }
+            }
+            @if let Some(last) = rows
+                .get(groups::PAGE_SIZE - 1)
+                .filter(|_| rows.len() > groups::PAGE_SIZE)
+            {
+                p {
+                    a href={
+                        "?before=" (last.sequence)
+                        @if let Some(kind) = kind { "&kind=" (kind.key()) }
+                    } { "More groups" }
+                }
+            }
+        }
+    };
+    Ok(page(&state, StatusCode::OK, "Groups", content))
 }
 
 #[derive(Deserialize)]
@@ -180,93 +182,87 @@ async fn profile(
         Err(status) => return Ok(problem(&state, status)),
     };
     let group = view.group;
-    let mut content = format!(
-        "<p><a href=\"/groups/\">Group directory</a> · {}</p>",
-        kind_name(group.kind)
-    );
-    content.push_str(&bbsbox_discussions::render_markdown(
-        &group.details.description,
-    ));
-    if view.role.is_some_and(Role::can_manage) {
-        let _ = write!(
-            content,
-            "<p><a href=\"/groups/{}/edit/\">Edit group</a></p>",
-            group.id
-        );
-    }
-    content.push_str("<h2>Roster</h2>");
-    if let Some(roster) = view.roster {
-        content.push_str(if group.details.public_roster {
-            "<p>Visible to all signed-in accounts.</p>"
-        } else {
-            "<p>Visible to group members.</p>"
-        });
-        content.push_str("<ul>");
-        for entry in roster.iter().take(groups::PAGE_SIZE) {
-            let role = match entry.role {
-                Role::Creator => "Creator",
-                Role::Manager => "Manager",
-                Role::Member => "Member",
-            };
-            let username = &entry.username;
-            let _ = write!(
-                content,
-                "<li><a href=\"/directory/{username}/\">{username}</a> · {role}</li>"
-            );
+    let content = markup! {
+        p { a href="/groups/" { "Group directory" } " · " (kind_name(group.kind)) }
+        (trusted(bbsbox_discussions::render_markdown(&group.details.description)))
+        @if view.role.is_some_and(Role::can_manage) {
+            p { a href={ "/groups/" (group.id) "/edit/" } { "Edit group" } }
         }
-        content.push_str("</ul>");
-        if let Some(last) = roster
-            .get(groups::PAGE_SIZE - 1)
-            .filter(|_| roster.len() > groups::PAGE_SIZE)
-        {
-            let _ = write!(
-                content,
-                "<p><a href=\"?after={}\">More members</a></p>",
-                last.username
-            );
+        h2 { "Roster" }
+        @if let Some(roster) = &view.roster {
+            @if group.details.public_roster {
+                p { "Visible to all signed-in accounts." }
+            } @else {
+                p { "Visible to group members." }
+            }
+            ul {
+                @for entry in roster.iter().take(groups::PAGE_SIZE) {
+                    @let role = match entry.role {
+                        Role::Creator => "Creator",
+                        Role::Manager => "Manager",
+                        Role::Member => "Member",
+                    };
+                    li { a href={ "/directory/" (entry.username) "/" } { (entry.username) } " · " (role) }
+                }
+            }
+            @if let Some(last) = roster
+                .get(groups::PAGE_SIZE - 1)
+                .filter(|_| roster.len() > groups::PAGE_SIZE)
+            {
+                p { a href={ "?after=" (last.username) } { "More members" } }
+            }
+        } @else {
+            p { "The roster is visible to group members." }
         }
-    } else {
-        content.push_str("<p>The roster is visible to group members.</p>");
-    }
-    members::render(&mut content, &csrf, &group, view.role, view.invitation);
-    Ok(page(&state, StatusCode::OK, &group.details.name, &content))
+        (members::render(&csrf, &group, view.role, view.invitation))
+    };
+    Ok(page(&state, StatusCode::OK, &group.details.name, content))
 }
 
 fn editor(state: &Sessions, csrf: &str, group: Option<Group>) -> Response {
-    let mut fields = String::new();
-    let (path, title, name, description, public_roster) = if let Some(group) = group {
-        let _ = write!(
-            fields,
-            "<input type=\"hidden\" name=\"revision\" value=\"{}\">",
-            group.revision
-        );
+    let (path, title, revision, name, description, public_roster) = if let Some(group) = group {
         (
             format!("/groups/{}/edit/", group.id),
             "Edit group",
+            Some(group.revision),
             group.details.name,
             group.details.description,
             group.details.public_roster,
         )
     } else {
-        fields.push_str("<label>Group type <select name=\"kind\"><option value=\"clan\">Clan</option><option value=\"cohort\">Cohort</option></select></label>");
         (
             "/groups/new/".into(),
             "Create group",
+            None,
             String::new(),
             String::new(),
             false,
         )
     };
-    let checked = if public_roster { " checked" } else { "" };
-    let _ = write!(
-        fields,
-        "<label>Name <input name=\"name\" value=\"{}\" maxlength=\"120\" required></label><label>Description <textarea name=\"description\" maxlength=\"8192\" rows=\"6\">\n{}</textarea></label><label class=\"choice\"><input type=\"checkbox\" name=\"public_roster\" value=\"on\"{checked}> Show the roster to all signed-in accounts</label>",
-        escape(&name),
-        escape(&description)
-    );
-    let mut content = String::from("<p><a href=\"/groups/\">Group directory</a></p>");
-    form(&mut content, &path, csrf, title, &fields);
-    page(state, StatusCode::OK, title, &content)
+    let fields = markup! {
+        @if let Some(revision) = revision {
+            input type="hidden" name="revision" value=(revision);
+        } @else {
+            label {
+                "Group type "
+                select name="kind" {
+                    option value="clan" { "Clan" }
+                    option value="cohort" { "Cohort" }
+                }
+            }
+        }
+        label { "Name " input name="name" value=(name) maxlength="120" required; }
+        label { "Description " textarea name="description" maxlength="8192" rows="6" { "\n" (description) } }
+        label class="choice" {
+            input type="checkbox" name="public_roster" value="on" checked[public_roster];
+            " Show the roster to all signed-in accounts"
+        }
+    };
+    let content = markup! {
+        p { a href="/groups/" { "Group directory" } }
+        (form(&path, csrf, title, fields))
+    };
+    page(state, StatusCode::OK, title, content)
 }
 
 async fn new_group(State(state): State<Sessions>, headers: HeaderMap) -> Response {

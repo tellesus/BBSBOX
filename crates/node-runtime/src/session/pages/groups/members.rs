@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Local group invitations, consent and management forms.
 use super::{
-    Error, Group, GroupId, RequestOrigin, Role, Sessions, check_origin, escape, form, form_access,
-    login, open_reader, page, password, problem, status, token,
+    Error, Group, GroupId, RequestOrigin, Role, Sessions, check_origin, form, form_access, login,
+    open_reader, page, password, problem, status, token,
 };
 use axum::{
     Extension, Form, Router,
@@ -13,8 +13,8 @@ use axum::{
 };
 use bbsbox_groups::membership::{self, Join, Management};
 use bbsbox_storage::{Command, disk::Class, writer::Priority};
+use maud::{Markup, html as markup};
 use serde::Deserialize;
-use std::fmt::Write;
 use zeroize::Zeroizing;
 
 pub(super) fn routes() -> Router<Sessions> {
@@ -47,103 +47,85 @@ async fn inbox(
             )?)
         })
         .await?;
-    let mut content = String::from("<p><a href=\"/groups/\">Group directory</a></p>");
-    if rows.is_empty() {
-        content.push_str("<p>No group invitations to show.</p>");
-    } else {
-        content.push_str("<ul>");
-        for row in rows.iter().take(50) {
-            let _ = write!(
-                content,
-                "<li><a href=\"/groups/{}/\">{}</a> · Invited by {}</li>",
-                row.group,
-                escape(&row.name),
-                escape(&row.invited_by)
-            );
+    let content = markup! {
+        p { a href="/groups/" { "Group directory" } }
+        @if rows.is_empty() {
+            p { "No group invitations to show." }
+        } @else {
+            ul {
+                @for row in rows.iter().take(50) {
+                    li { a href={ "/groups/" (row.group) "/" } { (row.name) } " · Invited by " (row.invited_by) }
+                }
+            }
+            @if rows.len() > 50 {
+                p { a href={ "?before=" (rows[49].sequence) } { "More invitations" } }
+            }
         }
-        content.push_str("</ul>");
-        if rows.len() > 50 {
-            let _ = write!(
-                content,
-                "<p><a href=\"?before={}\">More invitations</a></p>",
-                rows[49].sequence
-            );
-        }
-    }
+    };
     Ok(page(
         &state,
         StatusCode::OK,
         "Your group invitations",
-        &content,
+        content,
     ))
 }
 
 pub(super) fn render(
-    content: &mut String,
     csrf: &str,
     group: &Group,
     role: Option<Role>,
     invitation: Option<[u8; 16]>,
-) {
+) -> Markup {
     let path = format!("/groups/{}/membership/", group.id);
-    if let Some(invitation) = invitation {
-        let notice = if group.details.public_roster {
-            "If you join, any signed-in account can see your username on this roster."
-        } else {
-            "If you join, other group members can see your username on this roster."
-        };
-        let _ = write!(content, "<p>{notice}</p>");
-        let fields = format!(
-            "<input type=\"hidden\" name=\"generation\" value=\"{}\"><input type=\"hidden\" name=\"revision\" value=\"{}\">",
-            hex::encode(invitation),
-            group.revision
-        );
-        control(content, &path, csrf, "accept", "Accept invitation", &fields);
-        control(
-            content,
+    let control = |action: &str, label: &str, fields: Markup| {
+        form(
             &path,
             csrf,
-            "decline",
-            "Decline invitation",
-            &fields,
-        );
-    }
-    let Some(role) = role else {
-        return;
+            label,
+            markup! {
+                input type="hidden" name="action" value=(action);
+                (fields)
+            },
+        )
     };
-    let revision = format!(
-        "<input type=\"hidden\" name=\"revision\" value=\"{}\">",
-        group.membership_revision
-    );
-    if role.can_manage() {
-        let target = "<label>Username <input name=\"target\" maxlength=\"32\" required></label>";
-        control(content, &path, csrf, "invite", "Invite an account", target);
-        let fields = format!("{revision}{target}");
-        control(content, &path, csrf, "promote", "Add a manager", &fields);
-        control(
-            content,
-            &path,
-            csrf,
-            "handover",
-            "Hand over management",
-            &fields,
-        );
-        let confirm = format!(
-            "{revision}<label class=\"choice\"><input type=\"checkbox\" name=\"confirm\" value=\"on\" required> Close this group and its pending invitations</label>"
-        );
-        control(content, &path, csrf, "dissolve", "Dissolve group", &confirm);
+    let revision = markup! {
+        input type="hidden" name="revision" value=(group.membership_revision);
+    };
+    let target = markup! {
+        label { "Username " input name="target" maxlength="32" required; }
+    };
+    markup! {
+        @if let Some(invitation) = invitation {
+            p {
+                @if group.details.public_roster {
+                    "If you join, any signed-in account can see your username on this roster."
+                } @else {
+                    "If you join, other group members can see your username on this roster."
+                }
+            }
+            @let fields = markup! {
+                input type="hidden" name="generation" value=(hex::encode(invitation));
+                input type="hidden" name="revision" value=(group.revision);
+            };
+            (control("accept", "Accept invitation", fields.clone()))
+            (control("decline", "Decline invitation", fields))
+        }
+        @if let Some(role) = role {
+            @if role.can_manage() {
+                (control("invite", "Invite an account", target.clone()))
+                (control("promote", "Add a manager", markup! { (revision) (target) }))
+                (control("handover", "Hand over management", markup! { (revision) (target) }))
+                (control("dissolve", "Dissolve group", markup! {
+                    (revision)
+                    label class="choice" {
+                        input type="checkbox" name="confirm" value="on" required;
+                        " Close this group and its pending invitations"
+                    }
+                }))
+            }
+            (control("leave", "Leave group", revision.clone()))
+        }
     }
-    control(content, &path, csrf, "leave", "Leave group", &revision);
-}
-
-fn control(content: &mut String, path: &str, csrf: &str, action: &str, label: &str, fields: &str) {
-    form(
-        content,
-        path,
-        csrf,
-        label,
-        &format!("<input type=\"hidden\" name=\"action\" value=\"{action}\">{fields}"),
-    );
 }
 
 #[derive(Deserialize)]
@@ -280,7 +262,10 @@ async fn apply(
             &state,
             StatusCode::CONFLICT,
             "Review group membership",
-            "<p>The last manager must hand over management or dissolve the group before leaving.</p><p><a href=\"/groups/\">Group directory</a></p>",
+            markup! {
+                p { "The last manager must hand over management or dissolve the group before leaving." }
+                p { a href="/groups/" { "Group directory" } }
+            },
         ),
         Err(error) => problem(&state, status(error)),
     })

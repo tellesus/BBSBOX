@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Local public updates and a chronological timeline from explicitly followed accounts.
 use super::{
-    RequestOrigin, Sessions, check_origin, escape, event_id, event_key, form, form_access, html,
-    password, template, token,
+    RequestOrigin, Sessions, check_origin, event_id, event_key, form, form_access, html, password,
+    template, text, token, trusted,
 };
 use axum::{
     Extension, Form, Router,
@@ -23,12 +23,24 @@ use bbsbox_storage::{
     open_reader,
     writer::Priority,
 };
+use maud::{Markup, html as markup};
 use serde::Deserialize;
-use std::{fmt::Write, sync::Arc};
+use std::sync::Arc;
 use zeroize::Zeroizing;
 
 const TEMPLATE: &str = include_str!("../../../../../web/shell/compiled/feeds.html");
-const COMPOSE: &str = "<p>Signed-in local accounts can read this update.</p><label>Update <textarea name=\"text\" maxlength=\"16384\" rows=\"5\" required></textarea></label>";
+
+fn compose(csrf: &str) -> Markup {
+    form(
+        "/feeds/",
+        csrf,
+        "Post an update",
+        markup! {
+            p { "Signed-in local accounts can read this update." }
+            label { "Update " textarea name="text" maxlength="16384" rows="5" required {} }
+        },
+    )
+}
 
 pub(super) fn routes() -> Router<Sessions> {
     Router::new()
@@ -56,13 +68,13 @@ pub(in crate::session) fn profile_provider() -> Provider<Option<Link>> {
     })
 }
 
-fn page(state: &Sessions, status: StatusCode, title: &str, content: &str) -> Response {
+fn page(state: &Sessions, status: StatusCode, title: &str, content: Markup) -> Response {
     html(
         status,
         template(
             state,
             TEMPLATE,
-            &[("FEED_TITLE", &escape(title)), ("FEED_CONTENT", content)],
+            &[("FEED_TITLE", text(title)), ("FEED_CONTENT", content)],
         ),
     )
 }
@@ -72,7 +84,7 @@ fn unavailable(state: &Sessions) -> Response {
         state,
         StatusCode::NOT_FOUND,
         "Updates unavailable",
-        "<p><a href=\"/feeds/\">Your feed</a></p>",
+        markup! { p { a href="/feeds/" { "Your feed" } } },
     )
 }
 
@@ -116,16 +128,23 @@ async fn timeline(
             )?)
         })
         .await?;
-    let mut content = format!(
-        "<p><a href=\"/feeds/{}/\">Your public updates</a> · <a href=\"/friends/\">Friends</a></p><form action=\"/feeds/\" method=\"get\"><label>Username <input name=\"username\" maxlength=\"32\" required></label><button type=\"submit\">Find updates</button></form>",
-        account.username
-    );
-    form(&mut content, "/feeds/", &csrf, "Post an update", COMPOSE);
-    if posts.is_empty() {
-        content.push_str("<p>No updates from accounts you follow.</p>");
-    }
-    render_posts(&mut content, &posts);
-    Ok(page(&state, StatusCode::OK, "Your feed", &content))
+    let content = markup! {
+        p {
+            a href={ "/feeds/" (account.username) "/" } { "Your public updates" }
+            " · "
+            a href="/friends/" { "Friends" }
+        }
+        form action="/feeds/" method="get" {
+            label { "Username " input name="username" maxlength="32" required; }
+            button type="submit" { "Find updates" }
+        }
+        (compose(&csrf))
+        @if posts.is_empty() {
+            p { "No updates from accounts you follow." }
+        }
+        (render_posts(&posts))
+    };
+    Ok(page(&state, StatusCode::OK, "Your feed", content))
 }
 
 async fn author(
@@ -168,52 +187,47 @@ async fn author(
         return Ok(unavailable(&state));
     }
     let username = &author.username;
-    let mut content = format!(
-        "<p><a href=\"/feeds/\">Your feed</a> · <a href=\"/directory/{username}/\">Profile</a></p>"
-    );
-    if viewer.id == author.id {
-        form(&mut content, "/feeds/", &csrf, "Post an update", COMPOSE);
-    } else if author.active || following {
-        let (action, label) = if following {
-            ("no", "Unfollow")
-        } else {
-            ("yes", "Follow")
-        };
-        form(
-            &mut content,
-            &format!("/feeds/{username}/follow/"),
-            &csrf,
-            label,
-            &format!("<input type=\"hidden\" name=\"follow\" value=\"{action}\">"),
-        );
-    }
-    if viewer.id != author.id {
-        friend_forms(&mut content, &author, friendship, &csrf);
-    }
-    if focus.is_some() {
-        let _ = write!(
-            content,
-            "<p><a href=\"/feeds/{username}/\">All updates</a></p>"
-        );
-    }
-    if posts.is_empty() {
-        content.push_str("<p>No public updates.</p>");
-    }
-    render_posts(&mut content, &posts);
+    let content = markup! {
+        p {
+            a href="/feeds/" { "Your feed" }
+            " · "
+            a href={ "/directory/" (username) "/" } { "Profile" }
+        }
+        @if viewer.id == author.id {
+            (compose(&csrf))
+        } @else if author.active || following {
+            @let (action, label) = if following { ("no", "Unfollow") } else { ("yes", "Follow") };
+            (form(
+                &format!("/feeds/{username}/follow/"),
+                &csrf,
+                label,
+                markup! { input type="hidden" name="follow" value=(action); },
+            ))
+        }
+        @if viewer.id != author.id {
+            (friend_forms(&author, friendship, &csrf))
+        }
+        @if focus.is_some() {
+            p { a href={ "/feeds/" (username) "/" } { "All updates" } }
+        }
+        @if posts.is_empty() {
+            p { "No public updates." }
+        }
+        (render_posts(&posts))
+    };
     Ok(page(
         &state,
         StatusCode::OK,
         &format!("{username}'s updates"),
-        &content,
+        content,
     ))
 }
 
 fn friend_forms(
-    content: &mut String,
     author: &Account,
     relationship: Option<friends::Relationship>,
     csrf: &str,
-) {
+) -> Markup {
     use friends::Status;
     let generation = relationship
         .as_ref()
@@ -231,11 +245,18 @@ fn friend_forms(
         None => &[],
     };
     let path = format!("/feeds/{}/friend/", author.username);
-    for (action, label) in choices {
-        let fields = format!(
-            "<input type=\"hidden\" name=\"friend\" value=\"{action}\"><input type=\"hidden\" name=\"generation\" value=\"{generation}\">"
-        );
-        form(content, &path, csrf, label, &fields);
+    markup! {
+        @for (action, label) in choices {
+            (form(
+                &path,
+                csrf,
+                label,
+                markup! {
+                    input type="hidden" name="friend" value=(action);
+                    input type="hidden" name="generation" value=(generation);
+                },
+            ))
+        }
     }
 }
 
@@ -267,68 +288,61 @@ async fn friend_list(
             )?)
         })
         .await?;
-    let mut content = String::from(
-        "<p><a href=\"/feeds/\">Your feed</a> · <a href=\"/directory/\">Directory</a></p>",
-    );
-    if rows.is_empty() {
-        content.push_str("<p>No friendships or requests to show.</p>");
-    } else {
-        content.push_str("<ul>");
-        for row in rows.iter().take(50) {
-            let label = match row.status {
-                friends::Status::Incoming => "Incoming request",
-                friends::Status::Outgoing => "Request sent",
-                friends::Status::Friends => "Friends",
-            };
-            let _ = write!(
-                content,
-                "<li><a href=\"/feeds/{}/\">{}</a> · {label}</li>",
-                row.username, row.username
-            );
+    let content = markup! {
+        p {
+            a href="/feeds/" { "Your feed" }
+            " · "
+            a href="/directory/" { "Directory" }
         }
-        content.push_str("</ul>");
-        if rows.len() > 50 {
-            let _ = write!(
-                content,
-                "<p><a href=\"?after={}\">More connections</a></p>",
-                rows[49].username
-            );
+        @if rows.is_empty() {
+            p { "No friendships or requests to show." }
+        } @else {
+            ul {
+                @for row in rows.iter().take(50) {
+                    @let label = match row.status {
+                        friends::Status::Incoming => "Incoming request",
+                        friends::Status::Outgoing => "Request sent",
+                        friends::Status::Friends => "Friends",
+                    };
+                    li { a href={ "/feeds/" (row.username) "/" } { (row.username) } " · " (label) }
+                }
+            }
+            @if rows.len() > 50 {
+                p { a href={ "?after=" (rows[49].username) } { "More connections" } }
+            }
         }
-    }
-    Ok(page(&state, StatusCode::OK, "Friends", &content))
+    };
+    Ok(page(&state, StatusCode::OK, "Friends", content))
 }
 
-fn render_posts(content: &mut String, posts: &[social::Post]) {
-    for post in posts.iter().take(social::PAGE_SIZE) {
-        let key = event_key(post.id);
-        let author = &post.username;
-        let _ = write!(
-            content,
-            "<article id=\"post-{key}\"><h2><a href=\"/feeds/{author}/\">{author}</a></h2><p><a href=\"/feeds/{author}/?post={key}#post-{key}\">Link to update</a>"
-        );
-        if let Some(date) = &post.utc_time {
-            let display = date.trim_end_matches('Z').replace('T', " ");
-            let _ = write!(content, " · <time datetime=\"{date}\">{display} UTC</time>");
+fn render_posts(posts: &[social::Post]) -> Markup {
+    markup! {
+        @for post in posts.iter().take(social::PAGE_SIZE) {
+            @let key = event_key(post.id);
+            @let author = &post.username;
+            article id={ "post-" (key) } {
+                h2 { a href={ "/feeds/" (author) "/" } { (author) } }
+                p {
+                    a href={ "/feeds/" (author) "/?post=" (key) "#post-" (key) } { "Link to update" }
+                    @if let Some(date) = &post.utc_time {
+                        " · "
+                        time datetime=(date) { (date.trim_end_matches('Z').replace('T', " ")) " UTC" }
+                    }
+                    @match post.timing {
+                        Timing::ArrivedLater => " · Arrived later",
+                        Timing::ClockUncertain => " · Clock uncertain",
+                        Timing::Ordinary => {},
+                    }
+                }
+                (trusted(bbsbox_discussions::render_markdown(&post.text)))
+            }
         }
-        match post.timing {
-            Timing::ArrivedLater => content.push_str(" · Arrived later"),
-            Timing::ClockUncertain => content.push_str(" · Clock uncertain"),
-            Timing::Ordinary => (),
+        @if let Some(last) = posts
+            .get(social::PAGE_SIZE - 1)
+            .filter(|_| posts.len() > social::PAGE_SIZE)
+        {
+            p { a href={ "?time=" (last.authored_at) "&id=" (event_key(last.id)) } { "Older updates" } }
         }
-        content.push_str("</p>");
-        content.push_str(&bbsbox_discussions::render_markdown(&post.text));
-        content.push_str("</article>");
-    }
-    if let Some(last) = posts
-        .get(social::PAGE_SIZE - 1)
-        .filter(|_| posts.len() > social::PAGE_SIZE)
-    {
-        let _ = write!(
-            content,
-            "<p><a href=\"?time={}&amp;id={}\">Older updates</a></p>",
-            last.authored_at,
-            event_key(last.id)
-        );
     }
 }
 
@@ -559,7 +573,7 @@ async fn submit(
                 &state,
                 status,
                 title,
-                "<p><a href=\"/feeds/\">Your feed</a></p>",
+                markup! { p { a href="/feeds/" { "Your feed" } } },
             ))
         }
     }

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Local file areas and SysOp permission settings.
 use super::{
-    RequestOrigin, Sessions, check_origin, escape, form, form_access, html, password, template,
-    token,
+    RequestOrigin, Sessions, check_origin, form, form_access, html, password, template, text, token,
 };
 use axum::{
     Extension, Form, Router,
@@ -14,8 +13,8 @@ use axum::{
 use bbsbox_files::{self as files, Access, Area, Error, Policy};
 use bbsbox_identity::Role;
 use bbsbox_storage::{Command, disk::Class, open_reader, writer::Priority};
+use maud::{Markup, html as markup};
 use serde::Deserialize;
-use std::fmt::Write;
 use zeroize::Zeroizing;
 
 mod transfers;
@@ -32,13 +31,13 @@ pub(super) fn routes() -> Router<Sessions> {
         .merge(transfers::routes())
 }
 
-fn page(state: &Sessions, status: StatusCode, title: &str, content: &str) -> Response {
+fn page(state: &Sessions, status: StatusCode, title: &str, content: Markup) -> Response {
     html(
         status,
         template(
             state,
             TEMPLATE,
-            &[("FILES_TITLE", &escape(title)), ("FILES_CONTENT", content)],
+            &[("FILES_TITLE", text(title)), ("FILES_CONTENT", content)],
         ),
     )
 }
@@ -56,7 +55,12 @@ fn problem(state: &Sessions, status: StatusCode) -> Response {
         StatusCode::REQUEST_TIMEOUT => "The upload timed out",
         _ => "Files unavailable",
     };
-    page(state, status, title, "<p><a href=\"/files/\">Files</a></p>")
+    page(
+        state,
+        status,
+        title,
+        markup! { p { a href="/files/" { "Files" } } },
+    )
 }
 
 fn login() -> Response {
@@ -97,35 +101,27 @@ async fn index(
         })
         .await?
         .map_err(status)?;
-    let mut content = String::new();
-    if account.role == Role::Sysop {
-        content.push_str("<p><a href=\"/files/new/\">Create a file area</a></p>");
-    }
-    if rows.is_empty() {
-        content.push_str("<p>No file areas to show.</p>");
-    } else {
-        content.push_str("<ul>");
-        for row in rows.iter().take(files::PAGE_SIZE) {
-            let _ = write!(
-                content,
-                "<li><a href=\"/files/areas/{}/\">{}</a></li>",
-                row.slug,
-                escape(&row.policy.title)
-            );
+    let content = markup! {
+        @if account.role == Role::Sysop {
+            p { a href="/files/new/" { "Create a file area" } }
         }
-        content.push_str("</ul>");
-        if let Some(last) = rows
-            .get(files::PAGE_SIZE - 1)
-            .filter(|_| rows.len() > files::PAGE_SIZE)
-        {
-            let _ = write!(
-                content,
-                "<p><a href=\"?after={}\">More areas</a></p>",
-                last.slug
-            );
+        @if rows.is_empty() {
+            p { "No file areas to show." }
+        } @else {
+            ul {
+                @for row in rows.iter().take(files::PAGE_SIZE) {
+                    li { a href={ "/files/areas/" (row.slug) "/" } { (row.policy.title) } }
+                }
+            }
+            @if let Some(last) = rows
+                .get(files::PAGE_SIZE - 1)
+                .filter(|_| rows.len() > files::PAGE_SIZE)
+            {
+                p { a href={ "?after=" (last.slug) } { "More areas" } }
+            }
         }
-    }
-    Ok(page(&state, StatusCode::OK, "Files", &content))
+    };
+    Ok(page(&state, StatusCode::OK, "Files", content))
 }
 
 #[derive(Deserialize)]
@@ -162,111 +158,91 @@ async fn area(
         Err(error) => return Ok(problem(&state, status(error))),
     };
     let slug = &area.slug;
-    let mut content = String::from("<p><a href=\"/files/\">File areas</a></p>");
-    if account.role == Role::Sysop {
-        let _ = write!(
-            content,
-            "<p><a href=\"/files/areas/{slug}/settings/\">Area settings</a></p>"
-        );
-    }
-    let _ = write!(
-        content,
-        "<p>{} of {} bytes used.</p>",
-        area.used, area.policy.quota
-    );
-    if area.policy.upload.allows(&account) {
-        transfers::upload_form(&mut content, slug, &csrf);
-    }
-    if rows.is_empty() {
-        content.push_str("<p>No files to show.</p>");
-    } else {
-        for entry in rows.iter().take(files::PAGE_SIZE) {
-            let id = entry.id;
-            let _ = write!(
-                content,
-                "<article><h2><a href=\"/files/download/{id}/\">{}</a></h2><p>{} bytes · {}</p>",
-                escape(&entry.filename),
-                entry.size,
-                escape(&entry.media_type)
-            );
-            if account.role == Role::Sysop || account.id.bytes() == &entry.owner {
-                form(
-                    &mut content,
-                    &format!("/files/remove/{id}/"),
-                    &csrf,
-                    "Remove file",
-                    "",
-                );
+    let content = markup! {
+        p { a href="/files/" { "File areas" } }
+        @if account.role == Role::Sysop {
+            p { a href={ "/files/areas/" (slug) "/settings/" } { "Area settings" } }
+        }
+        p { (area.used) " of " (area.policy.quota) " bytes used." }
+        @if area.policy.upload.allows(&account) {
+            (transfers::upload_form(slug, &csrf))
+        }
+        @if rows.is_empty() {
+            p { "No files to show." }
+        } @else {
+            @for entry in rows.iter().take(files::PAGE_SIZE) {
+                @let id = entry.id;
+                article {
+                    h2 { a href={ "/files/download/" (id) "/" } { (entry.filename) } }
+                    p { (entry.size) " bytes · " (entry.media_type) }
+                    @if account.role == Role::Sysop || account.id.bytes() == &entry.owner {
+                        (form(&format!("/files/remove/{id}/"), &csrf, "Remove file", markup! {}))
+                    }
+                }
             }
-            content.push_str("</article>");
+            @if let Some(last) = rows
+                .get(files::PAGE_SIZE - 1)
+                .filter(|_| rows.len() > files::PAGE_SIZE)
+            {
+                p { a href={ "?before=" (last.sequence) } { "More files" } }
+            }
         }
-        if let Some(last) = rows
-            .get(files::PAGE_SIZE - 1)
-            .filter(|_| rows.len() > files::PAGE_SIZE)
-        {
-            let _ = write!(
-                content,
-                "<p><a href=\"?before={}\">More files</a></p>",
-                last.sequence
-            );
-        }
-    }
-    Ok(page(&state, StatusCode::OK, &area.policy.title, &content))
+    };
+    Ok(page(&state, StatusCode::OK, &area.policy.title, content))
 }
 
 fn editor(state: &Sessions, csrf: &str, area: Option<Area>) -> Response {
-    let mut fields = String::new();
-    let (path, label, title, download, upload, quota) = if let Some(area) = area {
-        let _ = write!(
-            fields,
-            "<input type=\"hidden\" name=\"revision\" value=\"{}\">",
-            area.revision
-        );
+    let (path, label, revision, title, download, upload, quota) = if let Some(area) = area {
         (
             format!("/files/areas/{}/settings/", area.slug),
             "Save area",
+            Some(area.revision),
             area.policy.title,
             area.policy.download,
             area.policy.upload,
             area.policy.quota / MIB,
         )
     } else {
-        fields.push_str("<label>Area address <input name=\"slug\" pattern=\"[a-z0-9\\-]{1,32}\" maxlength=\"32\" required></label>");
         (
             "/files/new/".into(),
             "Create area",
+            None,
             String::new(),
             Access::Members,
             Access::Sysops,
             64,
         )
     };
-    let _ = write!(
-        fields,
-        "<label>Title <input name=\"title\" maxlength=\"120\" value=\"{}\" required></label><label>Area quota (MiB) <input type=\"number\" name=\"quota\" min=\"1\" max=\"1024\" value=\"{quota}\" required></label>",
-        escape(&title)
-    );
-    for (key, label, selected) in [
-        ("download", "Who can download", download),
-        ("upload", "Who can upload", upload),
-    ] {
-        let _ = write!(fields, "<label>{label} <select name=\"{key}\">");
-        for (access, label) in [
-            (Access::Members, "All signed-in accounts"),
-            (Access::Sysops, "SysOps only"),
-        ] {
-            let marker = if selected == access { " selected" } else { "" };
-            let _ = write!(
-                fields,
-                "<option value=\"{}\"{marker}>{label}</option>",
-                access.key()
-            );
+    let fields = markup! {
+        @if let Some(revision) = revision {
+            input type="hidden" name="revision" value=(revision);
+        } @else {
+            label { "Area address " input name="slug" pattern="[a-z0-9\\-]{1,32}" maxlength="32" required; }
         }
-        fields.push_str("</select></label>");
-    }
-    let mut content = String::from("<p><a href=\"/files/\">File areas</a></p>");
-    form(&mut content, &path, csrf, label, &fields);
-    page(state, StatusCode::OK, "File area settings", &content)
+        label { "Title " input name="title" maxlength="120" value=(title) required; }
+        label { "Area quota (MiB) " input type="number" name="quota" min="1" max="1024" value=(quota) required; }
+        @for (key, label, selected) in [
+            ("download", "Who can download", download),
+            ("upload", "Who can upload", upload),
+        ] {
+            label {
+                (label) " "
+                select name=(key) {
+                    @for (access, label) in [
+                        (Access::Members, "All signed-in accounts"),
+                        (Access::Sysops, "SysOps only"),
+                    ] {
+                        option value=(access.key()) selected[selected == access] { (label) }
+                    }
+                }
+            }
+        }
+    };
+    let content = markup! {
+        p { a href="/files/" { "File areas" } }
+        (form(&path, csrf, label, fields))
+    };
+    page(state, StatusCode::OK, "File area settings", content)
 }
 
 async fn new_area(State(state): State<Sessions>, headers: HeaderMap) -> Response {

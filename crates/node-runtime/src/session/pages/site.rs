@@ -22,6 +22,13 @@ use zeroize::Zeroizing;
 
 const TEMPLATE: &str = include_str!("../../../../../web/shell/compiled/site.html");
 
+/// Shown on the home page until a SysOp sets their own text art.
+const BANNER: &str = r" ____  ____  ____  ____   _____  __
+| __ )| __ )/ ___|| __ ) / _ \ \/ /
+|  _ \|  _ \\___ \|  _ \| | | \  /
+| |_) | |_) |___) | |_) | |_| /  \
+|____/|____/|____/|____/ \___/_/\_\";
+
 pub(super) fn routes() -> Router<Sessions> {
     Router::new().route("/settings/site/", get(editor).post(save))
 }
@@ -40,7 +47,9 @@ pub(super) fn welcome(state: &Sessions) -> Markup {
         @if !site.welcome.is_empty() {
             p class="welcome" { (site.welcome) }
         }
-        @if !site.artwork.is_empty() {
+        @if site.artwork.is_empty() {
+            pre class="welcome-art" aria-hidden="true" { "\n" (BANNER) }
+        } @else {
             pre class="welcome-art" aria-hidden="true" { "\n" (site.artwork) }
         }
     }

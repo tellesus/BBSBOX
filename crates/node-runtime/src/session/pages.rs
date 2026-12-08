@@ -7,7 +7,7 @@
 //! raw HTML must be opted into explicitly with [`PreEscaped`].
 use super::{
     Credentials, RequestOrigin, Sessions, change_session, check_origin, cookie_header,
-    current_account, password, role_name, sign_in, token, with_cookies,
+    current_account, password, sign_in, token, with_cookies,
 };
 use axum::{
     Extension, Form, Router,
@@ -30,6 +30,7 @@ use zeroize::Zeroizing;
 const HOME: &str = include_str!("../../../../web/shell/compiled/home.html");
 const SIGN_IN: &str = include_str!("../../../../web/shell/compiled/login.html");
 const ACCOUNT: &str = include_str!("../../../../web/shell/compiled/account.html");
+const STATUS: &str = include_str!("../../../../web/shell/compiled/status.html");
 const STYLE: &str = include_str!("../../../../web/shell/static/shell.css");
 const UNAVAILABLE: &str = include_str!("../../../../web/shell/compiled/unavailable.html");
 const SHELL_STATE: &str = include_str!("../../../../web/shell/static/shell-state.js");
@@ -49,6 +50,7 @@ pub(super) fn routes() -> Router<Sessions> {
     Router::new()
         .route("/", get(home))
         .route("/login/", get(login_page).post(login_form))
+        .route("/status/", get(status))
         .route("/account/", get(account))
         .route("/account/sign-out/", post(sign_out_form))
         .route(
@@ -83,6 +85,8 @@ fn template(state: &Sessions, mut source: &str, slots: &[(&str, Markup)]) -> Str
         body.push_str(before);
         if slot == "NAV" {
             body.push_str(&navigation(menu, state.game.is_some()).0);
+        } else if slot == "SITE_NAME" {
+            body.push_str(&text(&state.node_name).0);
         } else {
             body.push_str(
                 &slots
@@ -163,18 +167,50 @@ async fn form_access(
     Some((account, zeroize::Zeroizing::new(csrf.to_owned())))
 }
 
-/// A POST form carrying the CSRF token and a fresh idempotency nonce.
+/// A POST form carrying the CSRF token and a fresh idempotency nonce,
+/// framed as a titled panel.
 fn form(action: &str, csrf: &str, label: &str, fields: Markup) -> Markup {
     let request = command_nonce();
     markup! {
-        h2 { (label) }
-        form action=(action) method="post" {
-            input type="hidden" name="csrf" value=(csrf);
-            input type="hidden" name="request" value=(request);
-            (fields)
-            button type="submit" { (label) }
+        section.panel {
+            h2 { (label) }
+            form action=(action) method="post" {
+                input type="hidden" name="csrf" value=(csrf);
+                input type="hidden" name="request" value=(request);
+                (fields)
+                button type="submit" { (label) }
+            }
         }
     }
+}
+
+/// A labelled form control with a short explanation under the label.
+fn field(label: &str, hint: &str, control: Markup) -> Markup {
+    markup! {
+        label {
+            (label)
+            span.hint { (hint) }
+            (control)
+        }
+    }
+}
+
+/// Turns a title into a short web address such as `garden-club`, for forms
+/// where the address field was left empty. Returns an empty string when the
+/// title has no usable letters or digits.
+fn address_from(title: &str) -> String {
+    let mut slug = String::with_capacity(32);
+    for character in title.chars() {
+        if slug.len() >= 32 {
+            break;
+        }
+        if character.is_ascii_alphanumeric() {
+            slug.push(character.to_ascii_lowercase());
+        } else if !slug.is_empty() && !slug.ends_with('-') {
+            slug.push('-');
+        }
+    }
+    slug.trim_end_matches('-').to_owned()
 }
 
 fn command_nonce() -> String {
@@ -301,26 +337,48 @@ async fn account(
     };
     let sysop_links = markup! {
         @if account.role == Role::Sysop {
-            p {
-                a href="/settings/theme/" { "Theme settings" }
-                " · "
-                a href="/settings/site/" { "Site settings" }
-                " · "
-                a href="/settings/accounts/" { "Create account" }
+            section.panel {
+                h2 { "SysOp tools" }
+                ul.menu {
+                    li { a href="/settings/accounts/" { "Create account" } " " span.hint { "Add a neighbor and set their first password." } }
+                    li { a href="/settings/site/" { "Site settings" } " " span.hint { "Home page welcome message, text art and menu order." } }
+                    li { a href="/settings/theme/" { "Theme" } " " span.hint { "The colors every page is drawn with." } }
+                    li { a href="/files/new/" { "New file area" } " " span.hint { "Start a shared file library." } }
+                    li { a href="/discussions/" { "Discussion boards" } " " span.hint { "Create boards from the bottom of the board list." } }
+                }
             }
         }
+    };
+    let role = match account.role {
+        Role::Sysop => {
+            markup! { span.badge { "SysOp" } " " span.hint { "You run this node and can change its settings." } }
+        }
+        Role::Member => markup! { span.badge { "Member" } },
     };
     let body = template(
         &state,
         ACCOUNT,
         &[
             ("CSRF", text(csrf)),
-            ("ROLE", text(role_name(account.role))),
+            ("ROLE", role),
             ("SYSOP_LINK", sysop_links),
             ("USERNAME", text(&account.username)),
         ],
     );
     Ok(html(StatusCode::OK, body))
+}
+
+async fn status(State(state): State<Sessions>) -> Response {
+    let body = template(
+        &state,
+        STATUS,
+        &[
+            ("NODE_NAME", text(&state.node_name)),
+            ("NODE_ID", text(&state.signer.id().to_string())),
+            ("VERSION", text(env!("CARGO_PKG_VERSION"))),
+        ],
+    );
+    html(StatusCode::OK, body)
 }
 
 async fn sysop_csrf(

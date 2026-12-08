@@ -6,7 +6,7 @@ use axum::{
     extract::{Request, State},
     http::{HeaderValue, StatusCode, Uri, header},
     middleware::{self, Next},
-    response::{Html, IntoResponse, Response},
+    response::{IntoResponse, Response},
     routing::get,
 };
 use bbsbox_identity::node::NodeSigner;
@@ -408,19 +408,7 @@ pub fn app(config: &Config, runtime: &Runtime) -> Result<Router> {
         },
     };
     Ok(Router::new()
-        .route(
-            "/status/",
-            get(|| async { Html(include_str!("status.html")) }),
-        )
         .route("/api/v1/node", get(health))
-        .route(
-            "/assets/status.css",
-            get(|| async { asset(include_str!("status.css"), "text/css; charset=utf-8") }),
-        )
-        .route(
-            "/assets/status.js",
-            get(|| async { asset(include_str!("status.js"), "text/javascript; charset=utf-8") }),
-        )
         .with_state(state.clone())
         .merge(session::router(
             config,

@@ -315,8 +315,7 @@ async fn status_surface_uses_exact_authority_and_exposes_no_private_state_or_mut
         ("/login/", "text/html"),
         ("/status/", "text/html"),
         ("/assets/shell.css", "text/css"),
-        ("/assets/status.js", "text/javascript"),
-        ("/assets/status.css", "text/css"),
+        ("/assets/shell-state.js", "text/javascript"),
     ] {
         let response = router
             .clone()
@@ -558,7 +557,7 @@ async fn local_sysop_bootstrap_and_http_session_lifecycle() {
     );
     let before = to_bytes(
         router.clone().oneshot(style()).await.unwrap().into_body(),
-        8192,
+        65536,
     )
     .await
     .unwrap();
@@ -623,7 +622,7 @@ async fn local_sysop_bootstrap_and_http_session_lifecycle() {
     runtime.shutdown().await.unwrap();
     let restarted = Runtime::start(&c).await.unwrap();
     let after = app(&c, &restarted).unwrap().oneshot(style()).await.unwrap();
-    let after = to_bytes(after.into_body(), 8192).await.unwrap();
+    let after = to_bytes(after.into_body(), 65536).await.unwrap();
     assert!(
         std::str::from_utf8(&after)
             .unwrap()

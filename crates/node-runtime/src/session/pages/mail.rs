@@ -78,7 +78,7 @@ fn problem(state: &Sessions, status: StatusCode) -> Response {
         title,
         markup! {
             p { (detail) }
-            p { a href="/mail/" { "Mailbox" } }
+            p.back { a href="/mail/" { "Mailbox" } }
         },
     )
 }
@@ -134,13 +134,13 @@ async fn inbox(
         Err(status) => return problem(&state, status),
     };
     let content = markup! {
-        p { a href="/mail/contact/" { "Contact a SysOp" } }
+        p.toolbar { a href="/mail/contact/" { "Contact a SysOp" } }
         @if rows.is_empty() {
-            p { "No conversations to show." }
+            p { "No conversations yet." }
         } @else {
             ul {
                 @for row in &rows {
-                    li { a href={ "/mail/" (row.id) "/" } { (row.subject) } " · " (row.correspondent) }
+                    li { a href={ "/mail/" (row.id) "/" } { (row.subject) } " " span.meta { "with " (row.correspondent) } }
                 }
             }
             @if rows.len() == 50 {
@@ -180,7 +180,7 @@ async fn contact(State(state): State<Sessions>, headers: HeaderMap) -> Response 
         Err(status) => return problem(&state, status),
     };
     let content = markup! {
-        p { a href="/mail/" { "Mailbox" } }
+        p.back { a href="/mail/" { "Mailbox" } }
         @if names.is_empty() {
             p { "No local operator contacts are available." }
         } @else {

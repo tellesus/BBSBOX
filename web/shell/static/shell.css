@@ -1,39 +1,408 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
+/*
+ * BBSBOX terminal theme.
+ *
+ * Four colors come from the node theme (Settings → Theme) and are appended
+ * by the server as a later :root rule. Everything else is derived from them
+ * with color-mix(), so a SysOp palette change restyles the whole board.
+ * No web fonts, images or remote assets: the content policy forbids them.
+ */
 :root {
   color-scheme: dark;
   --background: #000;
   --text: #f5f5f5;
   --accent: #00e5ff;
   --secondary-accent: #ff4fd8;
-  font: 100%/1.55 system-ui, sans-serif;
+  --dim: color-mix(in srgb, var(--text) 68%, var(--background));
+  --line: color-mix(in srgb, var(--accent) 42%, var(--background));
+  --faint: color-mix(in srgb, var(--accent) 20%, var(--background));
+  --panel: color-mix(in srgb, var(--accent) 5%, var(--background));
+  --glow: color-mix(in srgb, var(--accent) 55%, transparent);
+  --mono: ui-monospace, "Cascadia Mono", "Cascadia Code", "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace;
+  font: 100%/1.6 var(--mono);
   color: var(--text);
   background: var(--background);
+  accent-color: var(--accent);
+  caret-color: var(--accent);
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; }
-header, main { width: min(100% - 2rem, 50rem); margin-inline: auto; }
-header { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1.5rem; padding-block: .75rem; border-bottom: 1px solid #555; }
-main { padding-block: 1.5rem; }
-h1 { font-size: clamp(1.5rem, 5vw, 2.5rem); overflow-wrap: anywhere; }
-nav { display: flex; gap: .75rem; flex-wrap: wrap; }
-nav a, .brand { display: inline-flex; align-items: center; min-height: 44px; }
-.brand { font-weight: 800; letter-spacing: .08em; }
-a { color: var(--accent); }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(ellipse 120% 60% at 50% -10%, var(--faint), transparent 70%),
+    var(--background);
+}
+/* CRT scanlines. Purely decorative and ignored by pointers and printers. */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 100;
+  background: repeating-linear-gradient(to bottom, transparent 0 2px, rgb(0 0 0 / .14) 2px 3px);
+}
+#bbsbox { display: flex; flex-direction: column; flex: 1; }
+::selection { background: var(--accent); color: var(--background); }
+
+/* ── Title bar and menu ─────────────────────────────────────────── */
+.topbar {
+  border-bottom: 3px double var(--line);
+  background: color-mix(in srgb, var(--background) 82%, transparent);
+}
+.topbar > div, .topbar nav, main, .statusline > div {
+  width: min(100% - 2rem, 60rem);
+  margin-inline: auto;
+}
+.titlebar { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem 1rem; padding-block: .9rem .35rem; }
+.brand {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 800;
+  font-size: 1.35rem;
+  letter-spacing: .3em;
+  text-decoration: none;
+  color: var(--accent);
+  text-shadow: 0 0 .5em var(--glow), 2px 2px 0 var(--secondary-accent);
+}
+.brand::before { content: "▓▒░ "; content: "▓▒░ " / ""; letter-spacing: 0; color: var(--secondary-accent); text-shadow: none; font-weight: 400; }
+.brand::after { content: " ░▒▓"; content: " ░▒▓" / ""; letter-spacing: 0; color: var(--secondary-accent); text-shadow: none; font-weight: 400; }
+.node-name { color: var(--dim); font-size: .85rem; overflow-wrap: anywhere; }
+.node-name::before { content: ":: "; content: ":: " / ""; color: var(--line); }
+
+nav { display: flex; flex-wrap: wrap; gap: .25rem; padding-block: .25rem .6rem; }
+nav a {
+  display: inline-block;
+  min-height: 44px;
+  line-height: 44px;
+  padding-inline: .7rem;
+  border: 1px solid var(--faint);
+  color: var(--text);
+  text-decoration: none;
+  text-transform: uppercase;
+  font-size: .85rem;
+  letter-spacing: .08em;
+  white-space: nowrap;
+}
+/* The first letter reads like a classic BBS hotkey: [D]ISCUSSIONS. */
+nav a::first-letter { color: var(--accent); font-weight: 700; }
+nav a:hover { border-color: var(--accent); }
+nav a[aria-current="page"], nav a:active { background: var(--accent); border-color: var(--accent); color: var(--background); }
+nav a[aria-current="page"]::first-letter { color: var(--background); }
+
+@media (max-width: 40rem) {
+  .titlebar { padding-block: .6rem .2rem; }
+  .brand { font-size: 1.1rem; letter-spacing: .2em; }
+  /* One swipeable menu row instead of four wrapped rows on a phone. */
+  nav {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    width: 100% !important;
+    padding-inline: 1rem;
+    scroll-padding-inline: 1rem;
+    mask-image: linear-gradient(to right, #000 85%, transparent);
+  }
+  nav::-webkit-scrollbar { display: none; }
+  nav::after { content: ""; flex: 0 0 2rem; }
+}
+
+/* ── Page body ──────────────────────────────────────────────────── */
+main { flex: 1; padding-block: 1.25rem 3rem; }
+main:focus { outline: none; }
+h1, h2, h3 { line-height: 1.25; overflow-wrap: anywhere; }
+h1 {
+  font-size: clamp(1.4rem, 5vw, 2.1rem);
+  margin: .75rem 0 1rem;
+  color: var(--accent);
+  text-shadow: 0 0 .45em var(--glow);
+}
+h1::before { content: "> "; content: "> " / ""; color: var(--secondary-accent); text-shadow: none; }
+h1::after {
+  content: "█"; content: "█" / "";
+  display: inline-block;
+  margin-inline-start: .2em;
+  font-size: .75em;
+  color: var(--accent);
+  animation: cursor 1.1s steps(1) infinite;
+}
+@keyframes cursor { 50% { opacity: 0; } }
+h2 {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  margin: 2.25rem 0 1rem;
+  font-size: .95rem;
+  text-transform: uppercase;
+  letter-spacing: .14em;
+  color: var(--secondary-accent);
+}
+h2::before { content: "═╡"; content: "═╡" / ""; color: var(--line); letter-spacing: 0; }
+h2::after { content: ""; flex: 1; border-top: 3px double var(--line); }
+h3 { font-size: 1rem; color: var(--accent); }
+p, ul, ol, dl, pre, table { margin-block: 0 1rem; }
+p { max-width: 72ch; }
+a { color: var(--accent); text-underline-offset: .2em; text-decoration-thickness: 1px; }
+a:hover { color: var(--background); background: var(--accent); text-decoration: none; }
+strong { color: var(--accent); }
+code, pre { font-family: var(--mono); color: var(--accent); }
+pre { overflow-x: auto; }
+blockquote { margin: 0 0 1rem; padding-inline-start: 1rem; border-inline-start: 3px solid var(--line); color: var(--dim); }
+hr { border: 0; border-top: 1px dashed var(--line); margin-block: 1.5rem; }
 :focus-visible { outline: 2px solid var(--secondary-accent); outline-offset: 3px; }
-.skip { position: absolute; inset-inline-start: 1rem; inset-block-start: .25rem; background: var(--background); padding: .5rem; }
+.skip { position: absolute; inset-inline-start: 1rem; inset-block-start: .25rem; z-index: 101; background: var(--background); padding: .5rem; }
 .skip:not(:focus) { clip-path: inset(50%); }
-form { display: grid; gap: 1rem; max-width: 25rem; }
-label { display: grid; gap: .25rem; }
-.actions { display: flex; flex-wrap: wrap; gap: .5rem; }
-input[type="color"] { max-width: 7rem; }
-input:not([type="hidden"]):not([type="checkbox"]), textarea, select { min-width: 0; width: 100%; min-height: 44px; border: 1px solid var(--text); border-radius: .25rem; background: var(--background); color: var(--text); padding: .5rem; font: inherit; }
-.choice { display: flex; align-items: center; min-height: 44px; gap: .5rem; }
-.choice input { inline-size: 1.25rem; block-size: 1.25rem; accent-color: var(--accent); }
+
+/* Intro line under a heading, and short explanations. */
+.lede { color: var(--dim); }
+.hint, .meta { color: var(--dim); font-size: .85rem; }
+.meta a { color: var(--dim); }
+.back { margin-block: -.25rem 1rem; font-size: .9rem; }
+.back a::before { content: "◂ "; content: "◂ " / ""; }
+.toolbar { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; align-items: center; }
+
+/* Menus and lists: every item gets a selection bar like a BBS menu. */
+main ul { list-style: none; padding: 0; border-top: 1px dashed var(--line); max-width: 48rem; }
+main ul > li { padding: .55rem .25rem .55rem 1.5rem; border-bottom: 1px dashed var(--line); position: relative; overflow-wrap: anywhere; }
+main ul > li::before { content: "▸"; content: "▸" / ""; position: absolute; inset-inline-start: .3rem; color: var(--secondary-accent); }
+main ul > li > a:first-child { font-weight: 700; }
+main ol { padding-inline-start: 1.5rem; }
+/* Markdown lists inside a post keep a lighter look. */
+article ul { border: 0; }
+article ul > li { border: 0; padding-block: .1rem; }
+
+/* Key/value readouts (account, events, status). */
+dl.readout, main > dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: .6rem 1.5rem;
+  align-items: baseline;
+  max-width: 48rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+dt { color: var(--dim); font-size: .8rem; text-transform: uppercase; letter-spacing: .12em; }
+dt::after { content: ":"; content: ":" / ""; }
+dd { margin: 0; font-size: 1.1rem; color: var(--text); overflow-wrap: anywhere; }
+dd.code { font-size: .95rem; color: var(--accent); }
+.badge {
+  display: inline-block;
+  padding: 0 .5rem;
+  border: 1px solid currentColor;
+  font-size: .8rem;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--secondary-accent);
+}
+.online { color: var(--accent); }
+.online::before { content: "● "; content: "● " / ""; animation: cursor 2s steps(1) infinite; }
+@media (max-width: 30rem) {
+  dl.readout, main > dl { grid-template-columns: 1fr; gap: .15rem; }
+  dd { margin-block-end: .6rem; }
+}
+
+/* Panels hold forms and grouped tools. Their heading sits on the frame. */
+.panel {
+  max-width: 40rem;
+  margin-block: 2.25rem 1.5rem;
+  padding: 1.4rem clamp(.9rem, 3vw, 1.5rem) 1.25rem;
+  border: 3px double var(--line);
+  background: var(--panel);
+}
+.panel > h2:first-child {
+  margin: -2.45rem 0 .9rem -.5rem;
+  padding-inline: .5rem;
+  width: fit-content;
+  background: var(--background);
+}
+.panel > h2:first-child::before, .panel > h2:first-child::after { content: none; }
+.panel > :last-child { margin-block-end: 0; }
+.panel .menu { border-top: 0; }
+
+/* Posts, files and other entries. */
+article {
+  margin-block: 1rem;
+  padding: .75rem 1rem;
+  border-inline-start: 3px solid var(--line);
+  background: var(--panel);
+  max-width: 48rem;
+  overflow-wrap: anywhere;
+}
+article:target { border-inline-start-color: var(--secondary-accent); }
+article > h2, article > header h2 { margin: 0 0 .5rem; font-size: 1rem; letter-spacing: .04em; text-transform: none; color: var(--accent); }
+article > h2::before, article > h2::after, article > header h2::before, article > header h2::after { content: none; }
+article > header { display: flex; flex-wrap: wrap; gap: .25rem 1rem; align-items: baseline; margin-block-end: .5rem; }
+article > header h2 { margin: 0; }
+article > :last-child { margin-block-end: 0; }
+article form { display: inline-flex; }
+section > h2:first-child { margin-block-start: 2rem; }
+
+/* File list table. */
+.table-wrap { overflow-x: auto; max-width: 48rem; margin-block-end: 1rem; border: 1px solid var(--line); }
+table { width: 100%; border-collapse: collapse; margin: 0; }
+th, td { padding: .55rem .75rem; text-align: start; border-bottom: 1px dashed var(--faint); vertical-align: middle; }
+th { color: var(--dim); font-size: .75rem; letter-spacing: .12em; text-transform: uppercase; font-weight: 400; background: var(--panel); }
+td.num { text-align: end; white-space: nowrap; }
+td form { display: inline; }
+tr:last-child td { border-bottom: 0; }
+
+/* Storage gauge drawn with block characters. */
+.gauge { font-size: .95rem; }
+.gauge .bar { white-space: pre; }
+@media (max-width: 30rem) {
+  .gauge .bar { font-size: .75rem; }
+  table.files th:nth-child(3), table.files td:nth-child(3) { display: none; }
+  th, td { padding-inline: .5rem; }
+}
+.gauge .fill { color: var(--accent); text-shadow: 0 0 .4em var(--glow); }
+.gauge .rest { color: var(--line); }
+
+/* ── Forms ──────────────────────────────────────────────────────── */
+form { display: grid; gap: 1.1rem; max-width: 40rem; }
+fieldset { margin: 0; padding: .9rem 1rem 1rem; border: 1px dashed var(--line); display: grid; gap: 1rem; min-width: 0; }
+legend { padding-inline: .4rem; color: var(--secondary-accent); font-size: .8rem; letter-spacing: .14em; text-transform: uppercase; }
+label {
+  display: grid;
+  gap: .35rem;
+  font-size: .8rem;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+label .hint { display: block; text-transform: none; letter-spacing: 0; font-size: .82rem; margin-block-start: -.15rem; }
+.optional { color: var(--dim); text-transform: none; letter-spacing: 0; }
+input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="file"]),
+textarea,
+select {
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  padding: .55rem .7rem;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--background);
+  color: var(--text);
+  font: 1rem/1.5 var(--mono);
+  letter-spacing: 0;
+  text-transform: none;
+  box-shadow: inset 0 0 0 1px transparent;
+}
+input:focus, textarea:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 .9em var(--glow); }
+input::placeholder, textarea::placeholder { color: var(--line); opacity: 1; }
+input:user-invalid, textarea:user-invalid { border-color: var(--secondary-accent); }
+input[type="file"] { font: .95rem var(--mono); color: var(--dim); text-transform: none; letter-spacing: 0; padding: .5rem 0; max-width: 100%; }
+input[type="file"]::file-selector-button {
+  font: inherit; margin-inline-end: .75rem; padding: .45rem .9rem; border: 1px solid var(--accent);
+  background: var(--background); color: var(--accent); cursor: pointer;
+}
+input[type="color"] { width: 7rem; height: 44px; padding: 2px; border: 1px solid var(--line); background: var(--background); }
+textarea { resize: vertical; }
+textarea[name="artwork"] { white-space: pre; }
+/* Prefix shown before an address field, e.g. /discussions/ ▏garden-club */
+.affix { display: flex; align-items: stretch; min-width: 0; text-transform: none; letter-spacing: 0; }
+.affix > span {
+  display: flex; align-items: center; padding-inline: .6rem; border: 1px solid var(--line); border-inline-end: 0;
+  background: var(--panel); color: var(--dim); font-size: .9rem; white-space: nowrap;
+}
+.affix > input { flex: 1; }
+.choice {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: .6rem;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 1rem;
+  color: var(--text);
+}
+.choice input { inline-size: 1.25rem; block-size: 1.25rem; flex: none; }
+.choice .hint { margin: 0; }
+.actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+
+button, .button {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: 44px;
+  padding: .55rem 1.1rem;
+  border: 1px solid var(--accent);
+  border-radius: 0;
+  background: var(--accent);
+  color: var(--background);
+  font: 700 .9rem/1.2 var(--mono);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: 4px 4px 0 var(--secondary-accent);
+  transition: transform .06s, box-shadow .06s;
+}
+button::before, .button::before { content: "["; content: "[" / ""; margin-inline-end: .4em; opacity: .55; }
+button::after, .button::after { content: "]"; content: "]" / ""; margin-inline-start: .4em; opacity: .55; }
+button:hover, .button:hover { color: var(--background); background: var(--accent); transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--secondary-accent); }
+button:active, .button:active { transform: translate(4px, 4px); box-shadow: none; }
+/* Secondary and destructive actions stay outlined. */
+button.quiet, .button.quiet, .actions button + button, form[data-confirm] button, .signout button {
+  background: transparent;
+  color: var(--accent);
+  box-shadow: none;
+}
+button.quiet:hover, .button.quiet:hover, .actions button + button:hover, .signout button:hover { background: var(--accent); color: var(--background); transform: none; }
+form[data-confirm] button { color: var(--secondary-accent); border-color: var(--secondary-accent); }
+form[data-confirm] button:hover { background: var(--secondary-accent); color: var(--background); transform: none; box-shadow: none; }
+td form[data-confirm] button, article form[data-confirm] button { min-height: 36px; padding: .3rem .7rem; font-size: .75rem; }
+
+/* Status and errors. */
+.error, [role="status"], [role="alert"] { color: var(--secondary-accent); }
+.error:empty, p[role="status"]:empty, p[role="alert"]:empty { display: none; }
+p.error, p[role="alert"], main > p[role="status"]:not(#shell-state) {
+  padding: .6rem .9rem;
+  border: 1px solid var(--secondary-accent);
+  background: color-mix(in srgb, var(--secondary-accent) 8%, var(--background));
+}
+p.error::before, p[role="alert"]::before { content: "!! "; content: "!! " / ""; font-weight: 700; }
+#shell-state {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  margin: 0 0 1rem;
+  padding: .5rem .9rem;
+  background: var(--secondary-accent);
+  color: var(--background);
+  font-weight: 700;
+}
+
+/* Home page welcome text and SysOp text art. */
 .welcome { white-space: pre-wrap; overflow-wrap: anywhere; }
-.welcome-art { max-width: 100%; overflow-x: auto; }
-textarea[name="artwork"] { font-family: ui-monospace, monospace; }
-button, .button { min-height: 44px; display: inline-flex; align-items: center; justify-self: start; padding: .5rem 1rem; border: 1px solid var(--accent); border-radius: .25rem; background: var(--background); color: var(--accent); font: inherit; cursor: pointer; }
-.error { color: var(--secondary-accent); }
-.error:empty { display: none; }
-dd { margin-inline-start: 0; }
+.welcome-art {
+  max-width: 100%;
+  overflow-x: auto;
+  color: var(--accent);
+  text-shadow: 0 0 .5em var(--glow);
+  line-height: 1.15;
+  font-size: clamp(.6rem, 2.9vw, 1rem);
+}
+
+/* ── Status line footer ─────────────────────────────────────────── */
+.statusline {
+  border-top: 3px double var(--line);
+  background: var(--panel);
+  font-size: .8rem;
+  color: var(--dim);
+}
+.statusline > div { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; padding-block: .6rem; }
+.statusline a { color: var(--dim); }
+.statusline a:hover { color: var(--background); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+@media print {
+  body::after, nav, .statusline, h1::after { display: none; }
+}

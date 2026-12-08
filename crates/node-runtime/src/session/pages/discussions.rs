@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Browser entry for local signed discussion boards.
 use super::{
-    RequestOrigin, Sessions, check_origin, current_account, event_id, event_key, form, form_access,
-    html, template, text, token, trusted,
+    RequestOrigin, Sessions, address_from, check_origin, current_account, event_id, event_key,
+    field, form, form_access, html, template, text, token, trusted,
 };
 use axum::{
     Extension, Form, Router,
@@ -87,7 +87,7 @@ fn problem(state: &Sessions, status: StatusCode) -> Response {
     };
     let body = markup! {
         p { (message) }
-        p { a href="/discussions/" { "Discussions" } }
+        p.back { a href="/discussions/" { "Discussions" } }
     };
     render(state, status, title, body)
 }
@@ -148,15 +148,25 @@ async fn list(
             &csrf,
             "Create board",
             markup! {
-                label { "Board title " input name="title" maxlength="120" required; }
-                label { "Board address " input name="board" pattern="[a-z0-9\\-]+" maxlength="32" required; }
+                (field("Board title", "The name people see in the board list.", markup! {
+                    input name="title" maxlength="120" required;
+                }))
+                label {
+                    span { "Web address " span.optional { "(optional)" } }
+                    span.hint { "The short name in this board's link. Lowercase letters, numbers and dashes. Leave it empty to make one from the title, so \"Garden Club\" becomes garden-club. It cannot be changed later." }
+                    span.affix {
+                        span aria-hidden="true" { "/discussions/" }
+                        input name="board" pattern="[a-z0-9\\-]+" maxlength="32" autocapitalize="none" spellcheck="false" placeholder="garden-club";
+                    }
+                }
             },
         )),
         _ => None,
     };
     let content = markup! {
+        p.lede { "Message boards hosted on this node. Pick a board to read its threads. Everything posted here stays on this box." }
         @if rows.is_empty() {
-            p { "No boards to show." }
+            p { "No boards yet." }
         } @else {
             ul {
                 @for row in &rows {
@@ -201,21 +211,23 @@ async fn board(
             &csrf,
             "Start thread",
             markup! {
-                label { "Title " input name="title" maxlength="120" required; }
-                label { "Post " textarea name="text" rows="6" required {} }
+                label { "Thread title " input name="title" maxlength="120" required; }
+                (field("First post", "Plain text. Markdown such as **bold** and lists works too.", markup! {
+                    textarea name="text" rows="6" required {}
+                }))
             },
         )
     });
     let content = markup! {
-        p { a href="/discussions/" { "All boards" } }
+        p.back { a href="/discussions/" { "All boards" } }
         @if rows.is_empty() {
-            p { "No threads to show." }
+            p { "No threads yet. Start the first one below." }
         } @else {
             ul {
                 @for row in &rows {
                     li {
                         a href={ "/discussions/" (board) "/" (event_key(row.id)) "/" } { (row.title) }
-                        " · " (row.username)
+                        " " span.meta { "by " (row.username) }
                     }
                 }
             }
@@ -280,7 +292,7 @@ async fn thread(
             label {
                 "Reply to "
                 select name="parent" {
-                    option value=(key) { "Thread opener" }
+                    option value=(key) { "The first post" }
                     @for (row, _) in &rows {
                         @if row.parent.is_some() {
                             @let post = event_key(row.id);
@@ -289,7 +301,7 @@ async fn thread(
                     }
                 }
             }
-            label { "Reply " textarea name="text" rows="6" required {} }
+            label { "Your reply " textarea name="text" rows="6" required {} }
         };
         form(
             &format!("/discussions/{board}/{key}/reply/"),
@@ -299,17 +311,19 @@ async fn thread(
         )
     });
     let content = markup! {
-        p { a href={ "/discussions/" (board) "/" } { "Back to board" } }
+        p.back { a href={ "/discussions/" (board) "/" } { "Back to board" } }
         @if focus.is_some() || cursor.is_some() {
             p { a href={ "/discussions/" (board) "/" (key) "/" } { "Start of thread" } }
         }
         @for (row, rendered) in &rows {
             @let post = event_key(row.id);
             article id={ "post-" (post) } {
-                h2 { (row.username) }
-                @if let Some(parent) = row.parent {
-                    @let parent_key = event_key(parent);
-                    p { a href={ "?focus=" (parent_key) "#post-" (parent_key) } { "Parent post" } }
+                header {
+                    h2 { a href={ "/directory/" (row.username) "/" } { (row.username) } }
+                    @if let Some(parent) = row.parent {
+                        @let parent_key = event_key(parent);
+                        span.meta { "↳ replying to " a href={ "?focus=" (parent_key) "#post-" (parent_key) } { "an earlier post" } }
+                    }
                 }
                 (rendered)
                 @if !row.withdrawn
@@ -317,7 +331,7 @@ async fn thread(
                         .as_ref()
                         .is_some_and(|(account, _)| account.username == row.username)
                 {
-                    p { a href={ "/discussions/" (board) "/" (key) "/" (post) "/edit/" } { "Edit or withdraw post" } }
+                    p.meta { a href={ "/discussions/" (board) "/" (key) "/" (post) "/edit/" } { "Edit or withdraw" } }
                 }
             }
         }
@@ -392,7 +406,7 @@ async fn editor(
         input type="hidden" name="previous" value=(event_key(current.revision));
     };
     let content = markup! {
-        p { a href={ "/discussions/" (board) "/" (thread) "/?focus=" (post) "#post-" (post) } { "Return to post" } }
+        p.back { a href={ "/discussions/" (board) "/" (thread) "/?focus=" (post) "#post-" (post) } { "Return to post" } }
         (form(
             &format!("{target}/edit/"),
             &csrf,
@@ -402,7 +416,10 @@ async fn editor(
                 label { "Post " textarea name="text" rows="8" required { "\n" (current.text) } }
             },
         ))
-        (form(&format!("{target}/withdraw/"), &csrf, "Withdraw post", revision.clone()))
+        (form(&format!("{target}/withdraw/"), &csrf, "Withdraw post", markup! {
+            p.hint { "Withdrawing replaces the text with \"Post withdrawn.\" for everyone. Replies stay in place." }
+            (revision)
+        }))
     };
     render(&state, StatusCode::OK, "Edit post", content)
 }
@@ -459,10 +476,14 @@ async fn create_board(
     headers: HeaderMap,
     form: Result<Form<Submission>, FormRejection>,
 ) -> Response {
+    // An empty address field means "make one from the title".
     let board = form
         .as_ref()
         .ok()
-        .and_then(|form| form.board.clone())
+        .map(|form| match form.board.as_deref().map(str::trim) {
+            Some(board) if !board.is_empty() => board.to_owned(),
+            _ => address_from(form.title.as_deref().unwrap_or_default()),
+        })
         .unwrap_or_default();
     write_form(state, origin, headers, board, Kind::Board, form).await
 }

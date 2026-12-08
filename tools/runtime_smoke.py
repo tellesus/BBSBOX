@@ -111,7 +111,8 @@ def exercise(binary, state_root, host, isolated):
                 with request('/status/') as response:
                     html = response.read().decode()
                 assets = re.findall(r'<(?:link|script)\b[^>]*(?:href|src)="([^"#]+)"', html)
-                assert set(assets) == {'/assets/status.css', '/assets/status.js'}
+                assert set(assets) == {'/assets/shell.css', '/assets/shell-state.js'}
+                assert 'Runtime fixture &lt;node&gt;' in html and identity in html and 'href="/discussions/"' in html
                 for path in assets:
                     with request(path) as response:
                         assert response.read()
@@ -178,7 +179,7 @@ def exercise(binary, state_root, host, isolated):
                         return request(path, 'POST', form_headers, urllib.parse.urlencode(fields).encode())
                     with request('/discussions/') as response:
                         landing = response.read().decode()
-                        assert 'No boards to show.' in landing
+                        assert 'No boards yet.' in landing
                     board_form = dict(discussion_proof(landing), title='General <board>', board='general')
                     with submit('/discussions/', board_form) as response:
                         assert response.geturl().endswith('/discussions/general/')
@@ -270,7 +271,7 @@ def exercise(binary, state_root, host, isolated):
 
                     with request('/mail/') as response:
                         mailbox = response.read().decode()
-                        assert 'No conversations to show.' in mailbox
+                        assert 'No conversations yet.' in mailbox
                     send_form = dict(discussion_proof(mailbox), recipient='Other', subject='Private meetup', text='*Only the recipients* can read this.')
                     with submit('/mail/', send_form) as response:
                         private_url = urllib.parse.urlsplit(response.geturl()).path
@@ -377,7 +378,7 @@ def exercise(binary, state_root, host, isolated):
                     with request('/directory/') as response:
                         assert b'href="/directory/neighbor/"' in response.read()
                     with request('/feeds/') as response:
-                        assert b'No updates from accounts you follow.' in response.read()
+                        assert b'Nothing here yet.' in response.read()
                     def friend_proof(page, action):
                         for form in page.split('<form ')[1:]:
                             form = form.split('</form>', 1)[0]
@@ -438,7 +439,7 @@ def exercise(binary, state_root, host, isolated):
                     with submit('/feeds/neighbor/follow/', follow) as response:
                         assert b'Unfollow' not in response.read()
                     with request('/feeds/') as response:
-                        assert b'No updates from accounts you follow.' in response.read()
+                        assert b'Nothing here yet.' in response.read()
                     with request('/events/new/') as response:
                         event_form = discussion_proof(response.read().decode())
                     event_details = dict(title='Local library game night', place='Meeting room A', description='Bring a *game*.', local='2026-11-01T01:30', zone='America/New_York', occurrence='')
@@ -729,7 +730,7 @@ def exercise(binary, state_root, host, isolated):
                     remove_form = listing.split(f'<form action="{remove_path}"', 1)[1].split('</form>', 1)[0]
                     with submit(remove_path, discussion_proof(remove_form)) as response:
                         empty = response.read()
-                        assert b'No files to show.' in empty
+                        assert b'No files here yet.' in empty
                         assert b'interrupted.html' not in empty and b'over-quota.html' not in empty
                     try:
                         request(file_path)

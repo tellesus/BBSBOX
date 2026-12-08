@@ -2,11 +2,11 @@
 
 Brief revision 1.1.10 · Roadmap baseline 1.1.0 · 2026-11-02 · Product baseline 0.6.0.
 
-**State:** Complete as a provider under U22 after Windows/Linux A–C evidence. Consumer integration remains downstream. Consume C01 v1.5.0/C02 v1.4.1; new credential/link issuance uses profile v2, with immutable v1 verification.
+**State:** tracked in [STATUS](../../../STATUS.md). Consumes C01 v1.5.0/C02 v1.4.1; new credential/link issuance uses profile v2, with immutable v1 verification.
 
 ## Read only this packet
 
-[START_HERE](../START_HERE.md), this brief, and [C01](../contracts/C01-storage-runtime.md), [C02](../contracts/C02-identity-events.md).
+This brief, and [C01](../contracts/C01-storage-runtime.md), [C02](../contracts/C02-identity-events.md).
 Look up only decision rows T04, T08, T09 in [DECISIONS](../DECISIONS.md). Dependency briefs are not required reading if their contract/evidence is current.
 
 **Source scope:** R07, R13, R14, R17, P07, P22, AC01, AC11, AC12, AC14, AC15. **Target gate:** G1. Scope summaries below preserve these source IDs; reconcile conflicts with the current product requirements and user instructions.
@@ -55,4 +55,4 @@ C defaults: recovery profile 1 uses Argon2id 64 MiB/three passes/one lane and XC
 
 ## Handoff
 
-Record completed slices, approved ADRs, contract/schema revisions, evidence and commit, remaining limitations and next slice in [WORK_LEDGER](../WORK_LEDGER.md). Existing scopes are approved. Every design, goal or feature change updates affected roadmap canon before completion; follow START_HERE. See [coverage](../COVERAGE.md) when changing source IDs.
+When a slice lands, update [STATUS](../../../STATUS.md). If it changes behavior or an interface described in this brief, a contract or the product spec, update that document in the same PR.

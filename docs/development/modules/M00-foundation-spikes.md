@@ -2,11 +2,11 @@
 
 Brief revision 1.1.4 · Roadmap baseline 1.1.0 · 2026-11-08 · Product baseline 0.6.0.
 
-**State:** In progress under U22. G0-local is passed for local development; M00 trusted-client/device work and G2 remain open. Evidence is recorded in WORK_LEDGER.
+**State:** tracked in [STATUS](../../../STATUS.md).
 
 ## Read only this packet
 
-[START_HERE](../START_HERE.md), this brief, and [C02](../contracts/C02-identity-events.md), [C05](../contracts/C05-private-content.md).
+This brief, and [C02](../contracts/C02-identity-events.md), [C05](../contracts/C05-private-content.md).
 Look up only decision rows T01, T02, T03, T04, T05, T06, T07, T08, T14 in [DECISIONS](../DECISIONS.md). Dependency briefs are not required reading if their contract/evidence is current.
 
 **Source scope:** R28, R03, R04, R05, R13, R15, R17, P04, P06, P07, P09, P21, AC01, AC03, AC11, AC14, AC15. **Target gate:** G0. Scope summaries below preserve these source IDs; reconcile conflicts with the current product requirements and user instructions.
@@ -50,4 +50,4 @@ The node/UI checks pass on Windows and Ubuntu CI. Ten OpenMLS fixtures cover del
 
 ## Handoff
 
-Record completed slices, approved ADRs, contract/schema revisions, evidence and commit, remaining limitations and next slice in [WORK_LEDGER](../WORK_LEDGER.md). Existing scopes are approved. Every design, goal or feature change updates affected roadmap canon before completion; follow START_HERE. See [coverage](../COVERAGE.md) when changing source IDs.
+When a slice lands, update [STATUS](../../../STATUS.md). If it changes behavior or an interface described in this brief, a contract or the product spec, update that document in the same PR.

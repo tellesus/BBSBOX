@@ -5,18 +5,18 @@
 | Document ID | BBSBOX-T1-001 |
 | Version | **0.6.0** |
 | Date | **2026-10-25** |
-| Status | Approved scope and locked implementation roadmap; runtime verification pending |
+| Status | Approved scope; design reference for the [roadmap](../../ROADMAP.md) |
 | Product owner | Michael |
 | Canonical location | `docs/development/PRODUCT_SPEC.md` in [tellesus/BBSBOX](https://github.com/tellesus/BBSBOX) |
-| Authority | Product requirements within the canonical roadmap; latest applicable user instructions take precedence |
-| Implementation status | G0-local passed; M02/M03/M04 providers Complete; M00/M01 In progress; module/device/release evidence in WORK_LEDGER |
+| Authority | Product requirements; Michael's latest instructions take precedence |
+| Implementation status | See [STATUS](../../STATUS.md) |
 | Software license | **AGPL-3.0-or-later**; project design prose **CC-BY-SA-4.0**; see the [license notice](../../LICENSE.md) |
 
 ## 1. Purpose and authority
 
 BBSBOX is a community platform built around local ownership, personal identity, individual SysOps, distinctive community spaces, and independent connections between them. A lightweight repurposed computer and an internet-isolated Wi-Fi network give nearby people a place to communicate, cooperate, create, play, and gather. Nodes may connect through an offline mesh; Pigeons physically carry messages between disconnected places.
 
-This document is the product-requirements component of the canonical roadmap. The roadmap and the user’s latest applicable instructions are the two sources of project canon. The roadmap index defines document ownership; its requirements, modules, decisions and contracts must agree. An older document title or approval record creates no separate authority.
+This document holds the product requirements. The [roadmap](../../ROADMAP.md) sets the order of work and [STATUS](../../STATUS.md) records what is done. Michael's latest instructions take precedence over all of them. An older document title or approval record creates no separate authority.
 
 The design question is:
 
@@ -71,10 +71,11 @@ The source anchors below use distinctive user wording so they can be found in th
 
 | U21 | 2026-10-30 request: begin building the first roadmap step |
 | U22 | Continue local development/testing; defer phone tests until a major milestone and identify tools that would improve efficiency |
+| U23 | 2026-12-07 project setup: improve the architecture and roadmap first, then finish development. Process docs reduced to one [roadmap](../../ROADMAP.md) and one [status file](../../STATUS.md); the rest frozen as history. Adopts the neighborhood-alpha working order first proposed in PR #1: G1 device checks, then public-only M15/M16 A–B, then M13. Scope, acceptance criteria and gates unchanged |
 
 ### 1.3 Bounded implementation documents
 
-The [roadmap index](README.md) identifies the current canonical documents. Read one module packet and its listed contracts for implementation; consult this product component for requirement definitions. U19 approved the scoped selections; U20 clarifies how current canon is maintained. Approved is distinct from implemented or verified.
+The [roadmap](../../ROADMAP.md) explains how the documents fit together. Read one module brief and its listed contracts for implementation; consult this document for requirement definitions. U19 approved the scoped selections. Approved is distinct from implemented or verified.
 
 ## 2. Mission and people
 
@@ -427,7 +428,7 @@ P01–P24 retain stable historical IDs and are **Accepted for implementation/tes
 
 ### 11.1 Selected technical direction
 
-Rust/Axum/Tokio, Debian stable, SQLite WAL/rusqlite, static SvelteKit/TypeScript, deterministic CBOR/COSE/Ed25519/SHA-256, scoped signed streams, MLS/OpenMLS and a Tauri independent private-client test path are selected. T06/T07 are explicit feasibility gates before encrypted release, not claims of tested mobile support. Exact package versions and wire fixtures are engineering outputs before their implementation freezes. The [decision register](DECISIONS.md) records alternatives and [ADR-0001](../decisions/ADR-0001-roadmap-lock.md) records authority, conditions and change control.
+Rust/Axum/Tokio, Debian stable, SQLite WAL/rusqlite, static SvelteKit/TypeScript, deterministic CBOR/COSE/Ed25519/SHA-256, scoped signed streams, MLS/OpenMLS and a Tauri independent private-client test path are selected. T06/T07 are explicit feasibility gates before encrypted release, not claims of tested mobile support. Exact package versions and wire fixtures are engineering outputs before their implementation freezes. The [decision register](DECISIONS.md) records alternatives and [ADR-0001](../archive/decisions/ADR-0001-roadmap-lock.md) records authority, conditions and change control.
 
 ## 12. Deferred ideas and non-goals
 
@@ -477,7 +478,7 @@ Phone testing follows U22: public browser/enrollment checks at the G1 integrated
 | 4 — Portable play and neighborhood pilot | M18–M19: supported character transfers with GM decisions, profile/local-group integration, real mesh and independent hosts | G4; full AC10/AC21/AC22; all applicable AC01–AC22 exercised; AC16 is scheduled at approved O11/G5 |
 | 5 — Approved optional expansions | O01–O12 in the development-index sequence; D01–D07 remain parked | AC23–AC34 plus applicable regressions; AC16 mandatory for O11; activation remains optional |
 
-Maintenance/restore belongs in the standalone alpha and client/encryption research starts in Phase 0. The accepted technical choices are recorded in the live decision register. The [development index](README.md) owns detailed dependencies and gates; this table summarizes those phases. Module numbers are stable identifiers, not permission to bypass dependencies.
+Maintenance/restore belongs in the standalone alpha and client/encryption research starts in Phase 0. The accepted technical choices are recorded in the live decision register. The [development index](../../ROADMAP.md) owns detailed dependencies and gates; this table summarizes those phases. Module numbers are stable identifiers, not permission to bypass dependencies.
 
 Prototype sequencing may change through a recorded planning revision. In particular, real mesh transport experiments or encryption research may run earlier without bypassing the applicable implementation/verification gates. Encrypted forums must not be labeled available until the relevant privacy/authority checks pass.
 
@@ -485,7 +486,7 @@ No numeric latency, uptime, simultaneous-user, storage, battery-life, or radio-r
 
 ## 14. Acceptance criteria
 
-These are accepted verification scenarios for the settled scope and locked design. They define what evidence should be collected; execution evidence lives in WORK_LEDGER. M04 v1 byte fixtures have provider evidence; full feature/device/gate acceptance remains separately recorded.
+These are accepted verification scenarios for the settled scope and locked design. They define what evidence should be collected; execution evidence lives in [STATUS](../../STATUS.md). M04 v1 byte fixtures have provider evidence; full feature/device/gate acceptance remains separately recorded.
 
 | ID | Scenario and pass condition | Trace |
 | --- | --- | --- |
@@ -530,7 +531,7 @@ The actionable research guidance and recommended integrated pilot scenarios are 
 
 ## 15. Implementation details and verification gates
 
-The [roadmap index](README.md) defines current document ownership; the live decisions, module briefs and contracts establish the implementation baseline. Archived plans and reviews record rationale and past evidence only. No listed feature waits on repeated scope permission. Work begins with the selected defaults; evidence-backed changes update all affected canon through §16. An ADR may record rationale but does not replace those edits.
+The [roadmap index](../../ROADMAP.md) defines current document ownership; the live decisions, module briefs and contracts establish the implementation baseline. Archived plans and reviews record rationale and past evidence only. No listed feature waits on repeated scope permission. Work begins with the selected defaults; evidence-backed changes update all affected canon through §16. An ADR may record rationale but does not replace those edits.
 
 Remaining work includes exact encoded schemas/test vectors, dependency pins, measured resource limits, and actual offline phone/crypto/mesh compatibility. Those are verification/implementation outputs, not undecided product scope. T06/T07 block encrypted release if they fail; independent work continues. An actual failure requires a documented replacement design preserving the current product requirements, rather than a fictional passed gate.
 
@@ -538,7 +539,7 @@ Offline infrastructure, owner-led encrypted moderation, accepted delayed revocat
 
 ## 16. Change control
 
-**R24 requires current canon to stay synchronized.** Follow the workflow in the [roadmap index](README.md#change-control). It covers design refinements, goal changes, feature additions/removals, acceptance changes and technical replacements. An authorized user instruction takes effect without waiting for an obsolete document to be approved again; record it and update affected canon in the same work.
+**R24 requires current canon to stay synchronized.** Follow the workflow in the [roadmap index](../../ROADMAP.md). It covers design refinements, goal changes, feature additions/removals, acceptance changes and technical replacements. An authorized user instruction takes effect without waiting for an obsolete document to be approved again; record it and update affected canon in the same work.
 
 The former Tier 1/Tier 2/Tier 3 hierarchy is superseded. “Tier 1” in historical citations is a legacy name for this product document, not a separate source above the roadmap. Current components have distinct ownership: product requirements define scope and acceptance, modules define slices, contracts define shared behavior, decisions define selected technology, and the index/graph define dependencies and gates. Conflicts must be reconciled rather than left as competing instructions.
 
@@ -557,6 +558,8 @@ Document versions are independent of software/protocol versions. Patch revisions
 | 0.6.0 | 1.1.0 / execution 1.1.1 | 2026-10-31 | Continued development authority: M02–M04 providers complete; M01 now explicitly depends on them for its real node runtime and precedes M12. Scope/T decisions unchanged. C02 v1.4.1 clarifies reassessment/accepted receipts; provider/replay and appliance execution evidence remains in WORK_LEDGER. |
 
 | 0.6.0 | 1.1.0 / execution 1.1.2 | 2026-11-01 | M01 completes its software-provider interface with actual Debian offline install/network/renewal/reboot/capture and fresh-media evidence; M12 A begins. G1 physical router/radio/phone acceptance remains pending. No product/T decision changes. |
+
+| 0.6.0 | roadmap 2026-12-07 | 2026-12-07 | U23: one roadmap and one status file replace the locked-roadmap index, task workflow, work ledger, coverage index and module graph, which are frozen in the archive. Neighborhood-alpha working order adopted. No requirement, acceptance or T decision changes. |
 
 Earlier decisions, source audits and CR-001–CR-003 are preserved in the [historical record](../archive/product-history-through-0.5.0.md). Historical statements never override current canon.
 

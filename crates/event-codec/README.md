@@ -1,6 +1,6 @@
 # M04 A — signed event codec and authority gates
 
-Implementation reference for [M04](../../docs/development/modules/M04-signed-events.md), [C01](../../docs/development/contracts/C01-storage-runtime.md) and [C02](../../docs/development/contracts/C02-identity-events.md). Product authority remains the roadmap and user instructions; [ADR-0002](../../docs/decisions/ADR-0002-wire-profiles.md) records rationale.
+Implementation reference for [M04](../../docs/development/modules/M04-signed-events.md), [C01](../../docs/development/contracts/C01-storage-runtime.md) and [C02](../../docs/development/contracts/C02-identity-events.md). Product authority remains the roadmap and user instructions; [ADR-0002](../../docs/archive/decisions/ADR-0002-wire-profiles.md) records rationale.
 
 ## Event v1 bytes
 

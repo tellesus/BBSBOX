@@ -2,11 +2,11 @@
 
 Brief revision 1.1.2 · 2026-11-04 · Roadmap baseline 1.1.0 · Product baseline 0.6.0.
 
-**State:** Complete for the software provider. A–C pass locally and in signed Debian CI.
+**State:** tracked in [STATUS](../../../STATUS.md).
 
 ## Read only this packet
 
-[START_HERE](../START_HERE.md), this brief, and [C01](../contracts/C01-storage-runtime.md).
+This brief, and [C01](../contracts/C01-storage-runtime.md).
 Look up only decision rows T02, T09 in [DECISIONS](../DECISIONS.md). Dependency briefs are not required reading if their contract/evidence is current.
 
 **Source scope:** R07, R08, AC01, AC04. **Target gate:** G1. Scope summaries below preserve these source IDs; reconcile conflicts with the current product requirements and user instructions.
@@ -45,4 +45,4 @@ SysOps set each area's download, upload and quota policy. A new area defaults to
 
 ## Handoff
 
-Record completed slices, approved ADRs, contract/schema revisions, evidence and commit, remaining limitations and next slice in [WORK_LEDGER](../WORK_LEDGER.md). Existing scopes are approved. Every design, goal or feature change updates affected roadmap canon before completion; follow START_HERE. See [coverage](../COVERAGE.md) when changing source IDs.
+When a slice lands, update [STATUS](../../../STATUS.md). If it changes behavior or an interface described in this brief, a contract or the product spec, update that document in the same PR.

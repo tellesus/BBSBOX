@@ -1,14 +1,11 @@
-# Reference and archive guide
+# Archive
 
-Reference/archive — not project canon. The [roadmap](../development/README.md) and the user’s latest applicable instructions govern current work.
+Frozen history. Nothing here directs current work: the [roadmap](../../ROADMAP.md) and [status](../../STATUS.md) do, together with Michael's latest instructions. Keep these files as they are; don't update them to look current.
 
-| Material | Role |
+| Material | What it is |
 | --- | --- |
-| [Technical plan v1.0.0](technical-plan-1.0.0.md) | Historical architecture and sequencing snapshot; live choices are in the roadmap. |
-| [Senior review of v1.0.0](review-2026-10-25.md) | Evidence of that design review and its then-current check counts; not proof about later revisions. |
-| [Product history through v0.5.0](product-history-through-0.5.0.md) | Earlier status transitions, source audit and change records; old “proposed” or “governs” wording describes its date. |
-| [ADR-0001](../decisions/ADR-0001-roadmap-lock.md) | Historical rationale for the initial lock; current selections live in DECISIONS and contracts. |
-| Root master-spec / technical-proposal files | Compatibility redirects; no independent requirements. |
-| Research, exported chats, future design notes, issues and PR discussions | Reference or proposals until adopted by an applicable user decision and reflected in current roadmap canon. |
-
-Keep historical records labeled and dated; do not silently rewrite past decisions to appear current. A new proposal should identify its status, affected modules and intended canonical edits. Move accepted substance into the current roadmap rather than treating a link to the proposal as a second source of requirements. Code, tests and the work ledger provide execution evidence; licensing notices retain their legal effect.
+| [process-2026-11/](process-2026-11/locked-roadmap-index.md) | The locked-roadmap process as it stood at execution revision 1.1.34 (2026-11-08): the [index](process-2026-11/locked-roadmap-index.md), [task workflow](process-2026-11/START_HERE.md), [work ledger](process-2026-11/WORK_LEDGER.md), [coverage index](process-2026-11/COVERAGE.md) and [module graph](process-2026-11/roadmap.json). Frozen 2026-12-07 when the project moved to one roadmap and one status file. The ledger is the detailed evidence record for M00–M13 work through that date. |
+| [ADR-0001](decisions/ADR-0001-roadmap-lock.md), [ADR-0002](decisions/ADR-0002-wire-profiles.md) | Rationale for the initial roadmap lock and for the explicit wire algorithm profiles. Current choices live in DECISIONS and the contracts. |
+| [Technical plan v1.0.0](technical-plan-1.0.0.md) | Historical architecture and sequencing snapshot. |
+| [Review of v1.0.0](review-2026-10-25.md) | The 2026-10-25 design review. |
+| [Product history through v0.5.0](product-history-through-0.5.0.md) | Earlier status transitions, source audit and change records. |

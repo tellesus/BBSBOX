@@ -1,0 +1,38 @@
+# BBSBOX status
+
+Updated 2026-12-07 · `main` at `1f1b48e` · Current milestone: **1. Real hardware check** in the [roadmap](ROADMAP.md).
+
+Rewrite this file when work lands; don't append. History is in git and PRs, and the frozen [work ledger](docs/archive/process-2026-11/WORK_LEDGER.md) holds the detailed record through 2026-11-08.
+
+## Health
+
+- **CI on `main`:** both workflows pass on `1f1b48e` ([Foundation 42561910530](https://github.com/tellesus/BBSBOX/actions/runs/42561910530), [Native client 42561910538](https://github.com/tellesus/BBSBOX/actions/runs/42561910538)).
+- **Local:** `cargo test --workspace --locked` passes on Linux, 250 tests (checked 2026-12-07).
+- **Never tested yet:** a physical appliance, a real router or radio, any phone, two nodes exchanging data, a Pigeon.
+
+## Modules
+
+"Done in CI" means the module's slices pass automated tests, including signed Debian installs in containers. It does not mean device-tested.
+
+| Module | State | Evidence | Open |
+| --- | --- | --- | --- |
+| M00 Foundations | In progress | G0 passed locally; Windows signed client install, rebuild and recovery pass CI | Phone checks at G1/G2 |
+| M01 Appliance | Done in CI | Offline Debian install, network, TLS renewal, reboot, fresh media | Physical router/radio/phone (G1) |
+| M02 Storage | Done in CI | Writer, jobs, blobs, disk admission, restore | |
+| M03 Identity | Done in CI | Accounts, credentials v2, recovery, independent vectors | |
+| M04 Signed events | Done in CI | Codec, inbox, all 120 arrival orders converge | Cross-node use in M15/M16 |
+| M05 Shell and themes | Done in CI | Local HTTPS, Edge, settings restore | Visual review, G1 devices |
+| M06 Boards and mail | Done in CI | Signed discussions, participant-only mail | G1 devices; complaints (M14) |
+| M07 Directory | Done in CI | Directory, profile privacy | |
+| M08 Feeds and events | Done in CI | Feeds, friendships, events, invitations, calendar | G1 devices |
+| M09 Clans | Done in CI | Roster privacy, consent, handover | |
+| M10 Files | Done in CI | Permissions, streaming, quota, restore | Exchange in M15/M16 |
+| M11 Games | Done in CI | Demo game, signed game/core update and rollback | G1 devices |
+| M12 Maintenance | Done in CI | Signed install/update/rollback, recovery, scheduled backup | G1 physical |
+| M13 Encrypted forums | Paused at checkpoint | Slice A admission passes; Windows client persistence and signed install pass | Pinned TLS and pairing, real MLS, slices B–E |
+| M14–M19 | Not started | | |
+| O01–O12 | Not started | Approved, after the pilot | |
+
+## Next step
+
+Milestone 1: pick the reused computer, router and two phones; install the signed release; record what happens here. Then start M15 slice A (public only).

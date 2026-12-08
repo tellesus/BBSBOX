@@ -1,6 +1,6 @@
 # Independent Windows client release v1
 
-Implementation reference for M00 B/M13 under C02 v1.4.1, C05 v1.1.4 and T07/T08. Product authority remains in the [roadmap](../docs/development/README.md). [Manifest](../crates/maintenance/src/client_release.rs), [payload](../crates/maintenance/src/client_payload.rs) and [installation state](../crates/maintenance/src/client_install.rs) reuse the maintenance library. The Debian node release profile is unchanged.
+Implementation reference for M00 B/M13 under C02 v1.4.1, C05 v1.1.4 and T07/T08. Product authority remains in the [roadmap](../ROADMAP.md). [Manifest](../crates/maintenance/src/client_release.rs), [payload](../crates/maintenance/src/client_payload.rs) and [installation state](../crates/maintenance/src/client_install.rs) reuse the maintenance library. The Debian node release profile is unchanged.
 
 ## Signed package
 
@@ -42,4 +42,4 @@ The [public byte vector](fixtures/client-release-v1.json) is checked independent
 
 Rust fixtures cover authority/domain separation, canonical bytes, paths, payload changes, PE targets, single-writer exclusion, restart, request retries, rollback fencing, key rotation and transactional failure. Windows checks include a real directory junction. The `client_package` example is a developer bootstrap/fixture, not a production issuer UI. Its `fixture-package` command generates an ephemeral test signer without saving its private key.
 
-The [actual distribution check](../spikes/m00/native/check_distribution.py) verifies prepared materials, packages the real bundled executable, enrolls the independent fixture authority, resumes an interrupted install, and runs the existing six-process identity/recovery check through the installed bootstrap. It also tests changed installed bytes and independence from later transport changes. Passing this fixture is narrower than G2: production trust enrollment, independent delivery of the bootstrap, native update UI, pinned node TLS/pairing, actual MLS-state integration and supported-device acceptance remain open.
+The [actual distribution check](../client/native/check_distribution.py) verifies prepared materials, packages the real bundled executable, enrolls the independent fixture authority, resumes an interrupted install, and runs the existing six-process identity/recovery check through the installed bootstrap. It also tests changed installed bytes and independence from later transport changes. Passing this fixture is narrower than G2: production trust enrollment, independent delivery of the bootstrap, native update UI, pinned node TLS/pairing, actual MLS-state integration and supported-device acceptance remain open.

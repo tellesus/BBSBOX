@@ -1,17 +1,17 @@
 # M00 encrypted-group and recovery experiment
 
-Implementation/evidence reference for the [canonical M00 brief](../../../docs/development/modules/M00-foundation-spikes.md), [private-content contract](../../../docs/development/contracts/C05-private-content.md) and the user’s instructions. This harness is a disposable feasibility experiment, not a shipped forum/client or an independent source of product scope.
+Implementation/evidence reference for the [canonical M00 brief](../../docs/development/modules/M00-foundation-spikes.md), [private-content contract](../../docs/development/contracts/C05-private-content.md) and the user’s instructions. This harness is a disposable feasibility experiment, not a shipped forum/client or an independent source of product scope.
 
 ## Run locally
 
-From `spikes/m00`, use the existing Rust toolchain setup. On this Windows workspace, dot-source `tools/local-env.ps1` first.
+From the repository root, use the pinned Rust toolchain. On the Windows workspace, dot-source `spikes/m00/tools/local-env.ps1` first. This crate keeps its own `Cargo.lock` outside the root workspace (see [client/README.md](../README.md)).
 
 ```sh
-cargo test --locked --offline --manifest-path mls/Cargo.toml
-cargo clippy --locked --offline --manifest-path mls/Cargo.toml --all-targets -- -D warnings
+cargo test --locked --offline --manifest-path client/mls/Cargo.toml
+cargo clippy --locked --offline --manifest-path client/mls/Cargo.toml --all-targets -- -D warnings
 ```
 
-The first dependency fetch requires developer internet access (`cargo fetch --locked --manifest-path mls/Cargo.toml`); tests themselves use separate in-memory OpenMLS clients and manually delivered serialized bytes. No network service is involved. Rust 1.99.1, OpenMLS 0.9.2, RustCrypto/basic-credential/traits providers 0.6.0 and the mandatory X25519/AES-128-GCM/SHA-256/Ed25519 suite are the selected test configuration. `Cargo.lock` freezes dependencies. Content/key debug features are disabled. Fixed recovery keys appear only in tests with disposable identities.
+The first dependency fetch requires developer internet access (`cargo fetch --locked --manifest-path client/mls/Cargo.toml`); tests themselves use separate in-memory OpenMLS clients and manually delivered serialized bytes. No network service is involved. Rust 1.99.1, OpenMLS 0.9.2, RustCrypto/basic-credential/traits providers 0.6.0 and the mandatory X25519/AES-128-GCM/SHA-256/Ed25519 suite are the selected test configuration. `Cargo.lock` freezes dependencies. Content/key debug features are disabled. Fixed recovery keys appear only in tests with disposable identities.
 
 ## Experiments and observed behavior
 

@@ -2,11 +2,11 @@
 
 Brief revision 1.1.9 · Roadmap baseline 1.1.0 · 2026-11-02 · Product baseline 0.6.0.
 
-**State:** Complete as a provider under continued development authority after Windows/Linux A–C evidence. Feature/device integration remains downstream. Consume C01 v1.5.0/C02 v1.4.1.
+**State:** tracked in [STATUS](../../../STATUS.md). Consumes C01 v1.5.0/C02 v1.4.1.
 
 ## Read only this packet
 
-[START_HERE](../START_HERE.md), this brief, and [C01](../contracts/C01-storage-runtime.md), [C02](../contracts/C02-identity-events.md).
+This brief, and [C01](../contracts/C01-storage-runtime.md), [C02](../contracts/C02-identity-events.md).
 Look up only decision rows T04, T05 in [DECISIONS](../DECISIONS.md). Dependency briefs are not required reading if their contract/evidence is current.
 
 **Source scope:** R11, R12, R13, P06, P21, AC07. **Target gate:** G1. Scope summaries below preserve these source IDs; reconcile conflicts with the current product requirements and user instructions.
@@ -45,4 +45,4 @@ Event v1 uses deterministic CBOR/COSE_Sign1, explicit Ed25519 (-19), SHA-256 IDs
 
 ## Handoff
 
-Record completed slices, approved ADRs, contract/schema revisions, evidence and commit, remaining limitations and next slice in [WORK_LEDGER](../WORK_LEDGER.md). Existing scopes are approved. Every design, goal or feature change updates affected roadmap canon before completion; follow START_HERE. See [coverage](../COVERAGE.md) when changing source IDs.
+When a slice lands, update [STATUS](../../../STATUS.md). If it changes behavior or an interface described in this brief, a contract or the product spec, update that document in the same PR.

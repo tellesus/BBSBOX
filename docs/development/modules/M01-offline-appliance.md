@@ -2,11 +2,11 @@
 
 Brief revision 1.1.19 · Roadmap baseline 1.1.0 · 2026-11-02 · Locked scope · Product baseline 0.6.0.
 
-**State:** Complete as a software provider under continued development authority after Windows/Linux A–C evidence. Actual Debian install, isolated network/OS boot, renewal, diagnostics, capture and fresh-media checks pass. G1 physical router/radio/device acceptance remains pending. M12 consumes the lifecycle, compiled-profile, registry-bound maintenance and local release/control providers. Normal serving requires initialized identity; installed registration binds startup.
+**State:** tracked in [STATUS](../../../STATUS.md).
 
 ## Read only this packet
 
-[START_HERE](../START_HERE.md), this brief, and [C01](../contracts/C01-storage-runtime.md).
+This brief, and [C01](../contracts/C01-storage-runtime.md).
 Look up only decision rows T01, T07, T14 in [DECISIONS](../DECISIONS.md). Dependency briefs are not required reading if their contract/evidence is current.
 
 **Source scope:** R02, R04, R05, P04, P09, AC01, AC02. **Target gate:** G1. Scope summaries below preserve these source IDs; reconcile conflicts with the current product requirements and user instructions.
@@ -47,4 +47,4 @@ Debian 13 (trixie) amd64 is the selected first full-node/courier target; systemd
 
 ## Handoff
 
-Record completed slices, approved ADRs, contract/schema revisions, evidence and commit, remaining limitations and next slice in [WORK_LEDGER](../WORK_LEDGER.md). Existing scopes are approved. Every design, goal or feature change updates affected roadmap canon before completion; follow START_HERE. See [coverage](../COVERAGE.md) when changing source IDs.
+When a slice lands, update [STATUS](../../../STATUS.md). If it changes behavior or an interface described in this brief, a contract or the product spec, update that document in the same PR.

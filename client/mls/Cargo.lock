@@ -101,6 +101,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "bbsbox-client-mls"
+version = "0.1.0"
+dependencies = [
+ "aes-gcm",
+ "bbsbox-client-identity",
+ "bbsbox-credentials",
+ "bbsbox-event-codec",
+ "bbsbox-private-forum",
+ "ed25519-dalek 3.0.0",
+ "openmls",
+ "openmls_basic_credential",
+ "openmls_rust_crypto",
+ "openmls_traits",
+ "rand_core 0.6.4",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "bbsbox-credentials"
 version = "0.1.0"
 dependencies = [
@@ -121,26 +141,6 @@ dependencies = [
  "ed25519-dalek 3.0.0",
  "hex",
  "sha2 0.10.9",
-]
-
-[[package]]
-name = "bbsbox-mls-experiment"
-version = "0.1.0"
-dependencies = [
- "aes-gcm",
- "bbsbox-client-identity",
- "bbsbox-credentials",
- "bbsbox-event-codec",
- "bbsbox-private-forum",
- "ed25519-dalek 3.0.0",
- "openmls",
- "openmls_basic_credential",
- "openmls_rust_crypto",
- "openmls_traits",
- "rand_core 0.6.4",
- "serde",
- "serde_json",
- "tempfile",
 ]
 
 [[package]]

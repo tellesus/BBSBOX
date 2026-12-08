@@ -1,6 +1,6 @@
 # Historical technical plan v1.0.0
 
-Historical archive — not canon. The plan below records the U19 baseline; its present-tense instructions and authority claims describe that historical edition. Use the [current roadmap](../development/README.md), its live decisions/contracts and current user instructions.
+Historical archive — not canon. The plan below records the U19 baseline; its present-tense instructions and authority claims describe that historical edition. Use the [current roadmap](process-2026-11/locked-roadmap-index.md), its live decisions/contracts and current user instructions.
 
 # BBSBOX — Locked technical plan and modular delivery roadmap
 
@@ -45,7 +45,7 @@ Software/tools/examples use **AGPL-3.0-or-later**; project-authored design/proto
 
 ## 3. Bounded development context
 
-Use [the index](../development/README.md) to choose a slice. Read [START_HERE](../development/START_HERE.md), the module brief, its listed contracts and only relevant decision rows. Do not load the entire master/roadmap for ordinary implementation. The coverage map and review are lookup documents.
+Use [the index](process-2026-11/locked-roadmap-index.md) to choose a slice. Read [START_HERE](process-2026-11/START_HERE.md), the module brief, its listed contracts and only relevant decision rows. Do not load the entire master/roadmap for ordinary implementation. The coverage map and review are lookup documents.
 
 | Contract | Responsibility |
 | --- | --- |
@@ -68,7 +68,7 @@ Keep a module task's mandatory design packet near 2,500 words. Exact schema/code
 | G4 | M18–M19 | Owner-authorized game portability and independently operated real neighborhood pilot |
 | G5 | O01–O12 | Approved utilities, correspondence, local services, publishing, atlas/relay/kiosk, game experiments and rewards |
 
-The [index](../development/README.md) and [graph](../development/roadmap.json) provide exact dependencies and order. G4 is the core pilot; it does not pretend G5 is implemented. Each expansion has AC23–AC34, and O11 additionally requires AC16. No release dates or hardware capacities are inferred from scope approval.
+The [index](process-2026-11/locked-roadmap-index.md) and [graph](process-2026-11/roadmap.json) provide exact dependencies and order. G4 is the core pilot; it does not pretend G5 is implemented. Each expansion has AC23–AC34, and O11 additionally requires AC16. No release dates or hardware capacities are inferred from scope approval.
 
 M00's private-client tests may continue while independent local work proceeds after G0-local. Conversely, a successful local browser experiment does not pass G2. Every completed module records actual prerequisite/integration evidence; mocks establish only a local interface fixture.
 
@@ -93,4 +93,4 @@ The starting task is M00 slice A: one reference machine/router, phone and deskto
 
 ## 7. Version and change control
 
-[ADR-0001](../decisions/ADR-0001-roadmap-lock.md) records authority and alternatives; [DECISIONS](../development/DECISIONS.md) records selected T choices; [COVERAGE](../development/COVERAGE.md) maps every R/P/D/N/AC; [WORK_LEDGER](../development/WORK_LEDGER.md) records actual progress. All modules start Unstarted. Product scope changes update Tier 1; compatible implementation details stay local to the module. Subsequent changes remain possible through explicit versioned decisions—locking the roadmap establishes a reliable baseline, not an excuse to ignore evidence.
+[ADR-0001](decisions/ADR-0001-roadmap-lock.md) records authority and alternatives; [DECISIONS](../development/DECISIONS.md) records selected T choices; [COVERAGE](process-2026-11/COVERAGE.md) maps every R/P/D/N/AC; [WORK_LEDGER](process-2026-11/WORK_LEDGER.md) records actual progress. All modules start Unstarted. Product scope changes update Tier 1; compatible implementation details stay local to the module. Subsequent changes remain possible through explicit versioned decisions—locking the roadmap establishes a reliable baseline, not an excuse to ignore evidence.

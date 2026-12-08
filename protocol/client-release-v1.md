@@ -1,6 +1,6 @@
 # Independent Windows client release v1
 
-Implementation reference for M00 B/M13 under C02 v1.4.1, C05 v1.1.4 and T07/T08. Product authority remains in the [roadmap](../docs/development/README.md). [Manifest](../crates/maintenance/src/client_release.rs), [payload](../crates/maintenance/src/client_payload.rs) and [installation state](../crates/maintenance/src/client_install.rs) reuse the maintenance library. The Debian node release profile is unchanged.
+Implementation reference for M00 B/M13 under C02 v1.4.1, C05 v1.1.4 and T07/T08. Product authority remains in the [roadmap](../ROADMAP.md). [Manifest](../crates/maintenance/src/client_release.rs), [payload](../crates/maintenance/src/client_payload.rs) and [installation state](../crates/maintenance/src/client_install.rs) reuse the maintenance library. The Debian node release profile is unchanged.
 
 ## Signed package
 

@@ -1,6 +1,6 @@
 # Local client vault v1
 
-Implementation reference for the M00/M13 client persistence slice. [Client identity](../client/identity/src/local.rs) owns private key encoding and encryption. [Client vault](../client/vault/src/lib.rs) owns durable placement through the M02 single writer. Product authority remains in the [roadmap](../docs/development/README.md).
+Implementation reference for the M00/M13 client persistence slice. [Client identity](../client/identity/src/local.rs) owns private key encoding and encryption. [Client vault](../client/vault/src/lib.rs) owns durable placement through the M02 single writer. Product authority remains in the [roadmap](../ROADMAP.md).
 
 ## Encrypted record
 

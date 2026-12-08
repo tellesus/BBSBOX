@@ -2,7 +2,7 @@
 
 Version 1.1.0 · 2026-10-25 · Baseline Product baseline 0.6.0.
 
-**T01–T14 are Accepted for implementation/testing under U19.** Choices are locked; evidence gates remain pending. T06/T07 are conditional release gates, not undecided choices. Alternatives below are fallback context, not parallel commitments. See [ADR-0001](../decisions/ADR-0001-roadmap-lock.md). Routine work uses these selections without repeated permission.
+**T01–T14 are Accepted for implementation/testing under U19.** Choices are locked; evidence gates remain pending. T06/T07 are conditional release gates, not undecided choices. Alternatives below are fallback context, not parallel commitments. See [ADR-0001](../archive/decisions/ADR-0001-roadmap-lock.md). Routine work uses these selections without repeated permission.
 
 | ID | Selected choice / rationale | Alternative and tradeoff | Evidence / decision owner module |
 | --- | --- | --- | --- |
@@ -37,7 +37,7 @@ Phone tests are deliberately scheduled at G1 public alpha/G2 private-client rele
 
 `ADR ID/version; affected T row; status; owner/date; problem; recommendation; alternatives; prototype evidence; chosen scope; consequences; contracts/modules changed; migration/rollback; unresolved limits; supersedes.`
 
-ADR-0001 is historical rationale for the initial lock. This table holds current choices. Future material changes update this register and every affected canonical module/contract in the same change; an ADR may preserve rationale but is not a substitute; an alternative is not silently selected because it appears in this table. The module defaults resolve product options, while schema byte fixtures and dependency pins remain implementation work.
+ADR-0001 is historical rationale for the initial lock. This table holds current choices. A material change updates this table and every affected module brief or contract in the same PR; an alternative is not silently selected because it appears in this table. The module defaults resolve product options, while schema byte fixtures and dependency pins remain implementation work.
 
 ## Reference sources for the selected technologies
 

@@ -20,7 +20,7 @@ Verification rebuilds both payload and the entire envelope before strict Ed25519
 
 ## Immutable legacy v1
 
-Current issuance is v2 after the explicit algorithm update in [RFC 9864](https://www.rfc-editor.org/rfc/rfc9864.html). Existing device/link v1 uses its original -8 header, domain/version 1 and exact signed bytes; verification remains fixed to 32-byte Ed25519 keys. Issuing v1 or relabeling an existing algorithm fails. Both legacy vectors remain in the fixture directory and independent tests. IDs/cards do not change because their key derivation is unchanged. See [ADR-0002](../../docs/decisions/ADR-0002-wire-profiles.md).
+Current issuance is v2 after the explicit algorithm update in [RFC 9864](https://www.rfc-editor.org/rfc/rfc9864.html). Existing device/link v1 uses its original -8 header, domain/version 1 and exact signed bytes; verification remains fixed to 32-byte Ed25519 keys. Issuing v1 or relabeling an existing algorithm fails. Both legacy vectors remain in the fixture directory and independent tests. IDs/cards do not change because their key derivation is unchanged. See [ADR-0002](../../docs/archive/decisions/ADR-0002-wire-profiles.md).
 
 ## Conformance
 

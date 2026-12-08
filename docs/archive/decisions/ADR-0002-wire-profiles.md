@@ -1,6 +1,6 @@
 # ADR-0002 — explicit wire algorithms and event boundaries
 
-2026-10-31 · Accepted implementation rationale · Reference only. Current authority is [C02](../development/contracts/C02-identity-events.md), [M03](../development/modules/M03-identity-access.md), [M04](../development/modules/M04-signed-events.md) and user instructions.
+2026-10-31 · Accepted implementation rationale · Reference only. Current authority is [C02](../../development/contracts/C02-identity-events.md), [M03](../../development/modules/M03-identity-access.md), [M04](../../development/modules/M04-signed-events.md) and user instructions.
 
 The first reusable credential/link profile used COSE's polymorphic EdDSA identifier (-8) while enforcing Ed25519 keys. [RFC 9864](https://www.rfc-editor.org/rfc/rfc9864.html) deprecates that label and defines the explicit Ed25519 identifier (-19). New device credentials and account-link proofs therefore use profile v2 with algorithm -19 and versioned domains/payload version 2. Existing v1 records retain their exact bytes/IDs and verify under their original fixed Ed25519 interpretation. New issuance refuses v1; algorithm relabeling/downgrade fails canonical reconstruction. Accepted old link receipts remain retryable from their stored signed bytes. Person/device/node/forum/courier IDs and public QR cards remain unchanged because the key curve/ID derivation did not change. Recovery kit v1 also remains unchanged.
 

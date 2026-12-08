@@ -109,24 +109,23 @@ async fn directory(
         })
         .await?;
     let content = markup! {
-        p {
+        p.lede { "Clans are bigger clubs and teams. Cohorts are small circles of friends, like a game squad. Both belong to this node." }
+        p.toolbar {
             a href="/groups/new/" { "Create a group" }
-            " · "
             a href="/groups/invitations/" { "Your group invitations" }
         }
-        p {
+        p.toolbar {
+            span.meta { "Show:" }
             a href="/groups/" { "All groups" }
-            " · "
             a href="?kind=clan" { "Clans" }
-            " · "
             a href="?kind=cohort" { "Cohorts" }
         }
         @if rows.is_empty() {
-            p { "No groups to show." }
+            p { "No groups yet." }
         } @else {
             ul {
                 @for row in rows.iter().take(groups::PAGE_SIZE) {
-                    li { a href={ "/groups/" (row.id) "/" } { (row.name) } " · " (kind_name(row.kind)) }
+                    li { a href={ "/groups/" (row.id) "/" } { (row.name) } " " span.meta { (kind_name(row.kind)) } }
                 }
             }
             @if let Some(last) = rows
@@ -245,6 +244,7 @@ fn editor(state: &Sessions, csrf: &str, group: Option<Group>) -> Response {
         } @else {
             label {
                 "Group type "
+                span.hint { "A clan is a bigger club or team. A cohort is a small circle of friends, like a game squad. This cannot be changed later." }
                 select name="kind" {
                     option value="clan" { "Clan" }
                     option value="cohort" { "Cohort" }
@@ -255,11 +255,11 @@ fn editor(state: &Sessions, csrf: &str, group: Option<Group>) -> Response {
         label { "Description " textarea name="description" maxlength="8192" rows="6" { "\n" (description) } }
         label class="choice" {
             input type="checkbox" name="public_roster" value="on" checked[public_roster];
-            " Show the roster to all signed-in accounts"
+            " Let everyone signed in see who is a member (otherwise only members can)"
         }
     };
     let content = markup! {
-        p { a href="/groups/" { "Group directory" } }
+        p.back { a href="/groups/" { "Group directory" } }
         (form(&path, csrf, title, fields))
     };
     page(state, StatusCode::OK, title, content)

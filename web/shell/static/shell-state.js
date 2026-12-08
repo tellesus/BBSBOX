@@ -58,3 +58,15 @@ document.addEventListener('submit', (event) => {
     event.stopImmediatePropagation();
   }
 }, true);
+
+// Mark the menu entry for the current section. Without JavaScript the menu
+// simply shows no highlight.
+for (const link of document.querySelectorAll('nav a')) {
+  const section = new URL(link.href).pathname;
+  const here = location.pathname;
+  if (section === '/' ? here === '/' : here.startsWith(section)) {
+    link.setAttribute('aria-current', 'page');
+    // On a phone the menu scrolls sideways; bring the current entry into view.
+    link.parentElement.scrollLeft = link.offsetLeft - link.parentElement.offsetLeft - 16;
+  }
+}

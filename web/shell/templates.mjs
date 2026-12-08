@@ -5,6 +5,7 @@ import ts from 'typescript';
 const pages = [
   ['index.html', 'home.html', ['NODE_NAME', 'WELCOME']],
   ['login/index.html', 'login.html', ['NODE_NAME', 'LOGIN_MESSAGE']],
+  ['status/index.html', 'status.html', ['NODE_NAME', 'VERSION', 'NODE_ID']],
   ['account/index.html', 'account.html', ['USERNAME', 'ROLE', 'CSRF', 'SYSOP_LINK']],
   ['settings/theme/index.html', 'theme.html', ['THEME_STATUS', 'THEME_REVISION', 'CSRF', 'BACKGROUND', 'TEXT', 'ACCENT', 'SECONDARY']],
   ['settings/site/index.html', 'site.html', ['SITE_STATUS', 'SITE_REVISION', 'CSRF', 'MESSAGE', 'ART', 'MENU_OPTIONS']],
@@ -23,7 +24,7 @@ const pages = [
 const verify = process.argv.includes('--check');
 if (!verify) await mkdir('compiled', { recursive: true });
 for (const [source, destination, pageSlots] of pages) {
-  const slots = ['NAV', ...pageSlots];
+  const slots = ['NAV', 'SITE_NAME', ...pageSlots];
   const html = (await readFile(`build/${source}`, 'utf8')).replaceAll('\r\n', '\n');
   const found = [...html.matchAll(/__BBSBOX_([A-Z_]+)__/g)].map(match => match[1]);
   if (found.length !== slots.length || slots.some(slot => found.filter(name => name === slot).length !== 1)) {

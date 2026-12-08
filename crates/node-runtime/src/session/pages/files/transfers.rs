@@ -50,13 +50,18 @@ pub(super) fn routes() -> Router<Sessions> {
 pub(super) fn upload_form(area: &str, csrf: &str) -> Markup {
     let request = command_nonce();
     markup! {
-        h2 { "Upload a file" }
-        form action={ "/files/areas/" (area) "/upload/" } method="post" enctype="multipart/form-data" {
-            input type="hidden" name="csrf" value=(csrf);
-            input type="hidden" name="request" value=(request);
-            label { "File " input type="file" name="file" required; }
-            p { "Up to " (MAX_FILE_BYTES / (1024 * 1024)) " MiB per file." }
-            button type="submit" { "Upload" }
+        section.panel {
+            h2 { "Upload a file" }
+            form action={ "/files/areas/" (area) "/upload/" } method="post" enctype="multipart/form-data" {
+                input type="hidden" name="csrf" value=(csrf);
+                input type="hidden" name="request" value=(request);
+                label {
+                    "File "
+                    span.hint { "Up to " (MAX_FILE_BYTES / (1024 * 1024)) " MiB. Everyone who can see this area will be able to download it." }
+                    input type="file" name="file" required;
+                }
+                button type="submit" { "Upload" }
+            }
         }
     }
 }

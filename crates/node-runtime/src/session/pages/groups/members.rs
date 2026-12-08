@@ -48,7 +48,7 @@ async fn inbox(
         })
         .await?;
     let content = markup! {
-        p { a href="/groups/" { "Group directory" } }
+        p.back { a href="/groups/" { "Group directory" } }
         @if rows.is_empty() {
             p { "No group invitations to show." }
         } @else {
@@ -264,7 +264,7 @@ async fn apply(
             "Review group membership",
             markup! {
                 p { "The last manager must hand over management or dissolve the group before leaving." }
-                p { a href="/groups/" { "Group directory" } }
+                p.back { a href="/groups/" { "Group directory" } }
             },
         ),
         Err(error) => problem(&state, status(error)),

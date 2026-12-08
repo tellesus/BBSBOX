@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Local file areas and SysOp permission settings.
 use super::{
-    RequestOrigin, Sessions, check_origin, command_nonce, form, form_access, html, password,
-    template, text, token,
+    RequestOrigin, Sessions, address_from, check_origin, command_nonce, field, form_access, html,
+    password, template, text, token,
 };
 use axum::{
     Extension, Form, Router,
@@ -44,23 +44,45 @@ fn page(state: &Sessions, status: StatusCode, title: &str, content: Markup) -> R
 }
 
 fn problem(state: &Sessions, status: StatusCode) -> Response {
-    let title = match status {
-        StatusCode::NOT_FOUND => "File or area unavailable",
-        StatusCode::FORBIDDEN => "File access refused",
-        StatusCode::CONFLICT => "Review the current area settings",
-        StatusCode::PAYLOAD_TOO_LARGE => "File exceeds the upload limit",
-        StatusCode::INSUFFICIENT_STORAGE => "There is insufficient space for this upload",
-        StatusCode::UNPROCESSABLE_ENTITY | StatusCode::BAD_REQUEST => {
-            "Check the file or area details"
-        }
-        StatusCode::REQUEST_TIMEOUT => "The upload timed out",
-        _ => "Files unavailable",
+    let (title, detail) = match status {
+        StatusCode::NOT_FOUND => (
+            "File or area unavailable",
+            "It may have been removed, or the link is mistyped.",
+        ),
+        StatusCode::FORBIDDEN => (
+            "File access refused",
+            "This area's settings do not allow your account to do that.",
+        ),
+        StatusCode::CONFLICT => (
+            "Review the current area settings",
+            "Someone changed this area while you were editing, or that web address is already used by another area. Open the settings again and retry.",
+        ),
+        StatusCode::PAYLOAD_TOO_LARGE => (
+            "File exceeds the upload limit",
+            "Each file can be up to 16 MiB.",
+        ),
+        StatusCode::INSUFFICIENT_STORAGE => (
+            "Not enough space for this upload",
+            "The area's space limit or the node's disk is full. A SysOp can raise the area's limit or remove old files.",
+        ),
+        StatusCode::UNPROCESSABLE_ENTITY | StatusCode::BAD_REQUEST => (
+            "Check the file or area details",
+            "Area names cannot be empty. Web addresses use lowercase letters, numbers and dashes, up to 32 characters. File names cannot contain slashes.",
+        ),
+        StatusCode::REQUEST_TIMEOUT => (
+            "The upload timed out",
+            "The connection was too slow to finish within two minutes. Move closer to the node and try again.",
+        ),
+        _ => ("Files unavailable", "Try again in a moment."),
     };
     page(
         state,
         status,
         title,
-        markup! { p { a href="/files/" { "Files" } } },
+        markup! {
+            p { (detail) }
+            p.back { a href="/files/" { "File areas" } }
+        },
     )
 }
 
@@ -103,15 +125,20 @@ async fn index(
         .await?
         .map_err(status)?;
     let content = markup! {
+        p.lede { "Shared file libraries hosted on this node. Open an area to download its files, or to upload if the area allows it." }
         @if account.role == Role::Sysop {
-            p { a href="/files/new/" { "Create a file area" } }
+            p { a.button href="/files/new/" { "New file area" } }
         }
         @if rows.is_empty() {
-            p { "No file areas to show." }
+            p { "No file areas yet." }
         } @else {
             ul {
                 @for row in rows.iter().take(files::PAGE_SIZE) {
-                    li { a href={ "/files/areas/" (row.slug) "/" } { (row.policy.title) } }
+                    li {
+                        a href={ "/files/areas/" (row.slug) "/" } { (row.policy.title) }
+                        br;
+                        span.meta { (access_summary(&row.policy)) }
+                    }
                 }
             }
             @if let Some(last) = rows
@@ -160,27 +187,37 @@ async fn area(
     };
     let slug = &area.slug;
     let content = markup! {
-        p { a href="/files/" { "File areas" } }
-        @if account.role == Role::Sysop {
-            p { a href={ "/files/areas/" (slug) "/settings/" } { "Area settings" } }
-        }
-        p { (size_text(area.used)) " of " (size_text(area.policy.quota)) " used." }
-        @if area.policy.upload.allows(&account) {
-            (transfers::upload_form(slug, &csrf))
+        p.back { a href="/files/" { "File areas" } }
+        (gauge(area.used, area.policy.quota))
+        p.meta {
+            (access_summary(&area.policy))
+            @if account.role == Role::Sysop {
+                " · " a href={ "/files/areas/" (slug) "/settings/" } { "Change area settings" }
+            }
         }
         @if rows.is_empty() {
-            p { "No files to show." }
+            p { "No files here yet." }
         } @else {
-            @for entry in rows.iter().take(files::PAGE_SIZE) {
-                @let id = entry.id;
-                article {
-                    h2 { a href={ "/files/download/" (id) "/" } { (entry.filename) } }
-                    p { (size_text(entry.size)) " · " (entry.media_type) }
-                    @if account.role == Role::Sysop || account.id.bytes() == &entry.owner {
-                        form action={ "/files/remove/" (id) "/" } method="post" data-confirm="Remove this file for everyone?" {
-                            input type="hidden" name="csrf" value=(csrf.as_str());
-                            input type="hidden" name="request" value=(command_nonce());
-                            button type="submit" { "Remove file" }
+            div.table-wrap {
+                table.files {
+                    thead { tr { th scope="col" { "File" } th scope="col" { "Size" } th scope="col" { "Type" } th {} } }
+                    tbody {
+                        @for entry in rows.iter().take(files::PAGE_SIZE) {
+                            @let id = entry.id;
+                            tr {
+                                td { a href={ "/files/download/" (id) "/" } { (entry.filename) } }
+                                td.num { (size_text(entry.size)) }
+                                td.meta { (entry.media_type) }
+                                td {
+                                    @if account.role == Role::Sysop || account.id.bytes() == &entry.owner {
+                                        form action={ "/files/remove/" (id) "/" } method="post" data-confirm="Remove this file for everyone?" {
+                                            input type="hidden" name="csrf" value=(csrf.as_str());
+                                            input type="hidden" name="request" value=(command_nonce());
+                                            button type="submit" { "Remove" }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -192,15 +229,20 @@ async fn area(
                 p { a href={ "?before=" (last.sequence) } { "More files" } }
             }
         }
+        @if area.policy.upload.allows(&account) {
+            (transfers::upload_form(slug, &csrf))
+        }
     };
     Ok(page(&state, StatusCode::OK, &area.policy.title, content))
 }
 
 fn editor(state: &Sessions, csrf: &str, area: Option<Area>) -> Response {
-    let (path, label, revision, title, download, upload, quota) = if let Some(area) = area {
+    let (path, heading, button, revision, title, download, upload, quota) = if let Some(area) = area
+    {
         (
             format!("/files/areas/{}/settings/", area.slug),
-            "Save area",
+            format!("Settings: {}", area.policy.title),
+            "Save changes",
             Some(area.revision),
             area.policy.title,
             area.policy.download,
@@ -210,6 +252,7 @@ fn editor(state: &Sessions, csrf: &str, area: Option<Area>) -> Response {
     } else {
         (
             "/files/new/".into(),
+            "New file area".into(),
             "Create area",
             None,
             String::new(),
@@ -218,36 +261,101 @@ fn editor(state: &Sessions, csrf: &str, area: Option<Area>) -> Response {
             64,
         )
     };
-    let fields = markup! {
-        @if let Some(revision) = revision {
-            input type="hidden" name="revision" value=(revision);
-        } @else {
-            label { "Area address " input name="slug" pattern="[a-z0-9\\-]{1,32}" maxlength="32" required; }
-        }
-        label { "Title " input name="title" maxlength="120" value=(title) required; }
-        label { "Area quota (MiB) " input type="number" name="quota" min="1" max="1024" value=(quota) required; }
-        @for (key, label, selected) in [
-            ("download", "Who can download", download),
-            ("upload", "Who can upload", upload),
-        ] {
-            label {
-                (label) " "
-                select name=(key) {
-                    @for (access, label) in [
-                        (Access::Members, "All signed-in accounts"),
-                        (Access::Sysops, "SysOps only"),
-                    ] {
-                        option value=(access.key()) selected[selected == access] { (label) }
-                    }
+    let choices = |name: &str, selected: Access| {
+        markup! {
+            select name=(name) {
+                @for (access, label) in [
+                    (Access::Members, "Everyone with an account on this node"),
+                    (Access::Sysops, "SysOps only"),
+                ] {
+                    option value=(access.key()) selected[selected == access] { (label) }
                 }
             }
         }
     };
     let content = markup! {
-        p { a href="/files/" { "File areas" } }
-        (form(&path, csrf, label, fields))
+        p.back { a href="/files/" { "File areas" } }
+        p.lede {
+            "A file area is a shared folder on this node, like the file libraries on an old BBS. "
+            "Give it a name, choose who may download and upload, and set how much disk space it may use."
+        }
+        section.panel {
+            h2 { "Area details" }
+            form action=(path) method="post" {
+                input type="hidden" name="csrf" value=(csrf);
+                input type="hidden" name="request" value=(command_nonce());
+                fieldset {
+                    legend { "Name" }
+                    (field("Area name", "Shown in the list of file areas, for example \"Shared Manuals\".", markup! {
+                        input name="title" maxlength="120" value=(title) required;
+                    }))
+                    @if let Some(revision) = revision {
+                        input type="hidden" name="revision" value=(revision);
+                    } @else {
+                        label {
+                            span { "Web address " span.optional { "(optional)" } }
+                            span.hint { "The short name in this area's link. Lowercase letters, numbers and dashes. Leave it empty to make one from the name. It cannot be changed later." }
+                            span.affix {
+                                span aria-hidden="true" { "/files/areas/" }
+                                input name="slug" pattern="[a-z0-9\\-]{1,32}" maxlength="32" autocapitalize="none" spellcheck="false" placeholder="shared-manuals";
+                            }
+                        }
+                    }
+                }
+                fieldset {
+                    legend { "Who can use it" }
+                    (field("Who can see and download files", "SysOps can always see every area.", choices("download", download)))
+                    (field("Who can upload files", "Uploaders can remove their own files. SysOps can remove any file.", choices("upload", upload)))
+                }
+                fieldset {
+                    legend { "Storage" }
+                    (field(
+                        "Space limit in MiB",
+                        "The most disk space all files in this area may use together, from 1 to 1024 MiB. Each single file can be up to 16 MiB. A phone photo is about 3 MiB.",
+                        markup! { input type="number" name="quota" min="1" max="1024" value=(quota) inputmode="numeric" required; },
+                    ))
+                }
+                button type="submit" { (button) }
+            }
+        }
     };
-    page(state, StatusCode::OK, "File area settings", content)
+    page(state, StatusCode::OK, &heading, content)
+}
+
+/// "Downloads: … · Uploads: …" in plain words.
+fn access_summary(policy: &Policy) -> String {
+    let who = |access: Access| match access {
+        Access::Members => "everyone with an account",
+        Access::Sysops => "SysOps only",
+    };
+    format!(
+        "Downloads: {} · Uploads: {}",
+        who(policy.download),
+        who(policy.upload)
+    )
+}
+
+/// A storage meter drawn with block characters, readable without CSS.
+fn gauge(used: i64, quota: i64) -> Markup {
+    const CELLS: i64 = 24;
+    let quota = quota.max(1);
+    let used = used.clamp(0, quota);
+    let mut filled = used * CELLS / quota;
+    if used > 0 && filled == 0 {
+        filled = 1;
+    }
+    let percent = used * 100 / quota;
+    markup! {
+        p.gauge role="img" aria-label={ "Storage: " (size_text(used)) " of " (size_text(quota)) " used" } {
+            span.bar {
+                "SPACE ["
+                span.fill { ("█".repeat(filled as usize)) }
+                span.rest { ("░".repeat((CELLS - filled) as usize)) }
+                "]"
+            }
+            " " (percent) "% · " (size_text(used)) " of " (size_text(quota))
+        }
+    }
 }
 
 async fn new_area(State(state): State<Sessions>, headers: HeaderMap) -> Response {
@@ -330,7 +438,12 @@ async fn save(
     if !request_id(&change.request) {
         return Err(StatusCode::BAD_REQUEST);
     }
-    let slug = match (slug, change.slug, change.revision) {
+    // A new area with an empty address field gets one made from its title.
+    let new_slug = change.slug.map(|slug| match slug.trim() {
+        "" => address_from(&change.title),
+        slug => slug.to_owned(),
+    });
+    let slug = match (slug, new_slug, change.revision) {
         (None, Some(slug), None) | (Some(slug), None, Some(_)) if files::valid_slug(&slug) => slug,
         _ => return Err(StatusCode::BAD_REQUEST),
     };

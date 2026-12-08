@@ -118,14 +118,13 @@ async fn index(
         .read(move |_, path| Ok(events::list(&open_reader(path)?, None, after)?))
         .await?;
     let content = markup! {
-        p {
-            a href="/events/new/" { "Create an event" }
-            " · "
-            a href="/events/calendar/" { "Calendar" }
-            " · "
+        p.lede { "Meetups and happenings posted by neighbors on this node. Your calendar shows the ones you are going to." }
+        p.toolbar {
+            a.button href="/events/new/" { "Create an event" }
+            a href="/events/calendar/" { "Your calendar" }
             a href="/events/invitations/" { "Your invitations" }
         }
-        (event_list(&rows, "No events to show."))
+        (event_list(&rows, "No events yet."))
     };
     Ok(page(&state, StatusCode::OK, "Events", content))
 }
@@ -179,7 +178,7 @@ async fn inbox(
         })
         .await?;
     let content = markup! {
-        p { a href="/events/" { "Events" } }
+        p.back { a href="/events/" { "Events" } }
         @if rows.is_empty() {
             p { "No invitations to show." }
         } @else {
@@ -260,7 +259,7 @@ async fn view(
         None
     };
     let content = markup! {
-        p { a href="/events/" { "Events" } }
+        p.back { a href="/events/" { "Events" } }
         @if item.cancelled {
             p { strong { "Cancelled" } }
         }
@@ -425,7 +424,7 @@ fn editor(state: &Sessions, csrf: &str, item: Option<Gathering>) -> Response {
         label { "Description " textarea name="description" maxlength="16384" rows="6" { "\n" (description) } }
     };
     let content = markup! {
-        p { a href="/events/" { "Events" } }
+        p.back { a href="/events/" { "Events" } }
         (form(&path, csrf, label, fields))
     };
     page(

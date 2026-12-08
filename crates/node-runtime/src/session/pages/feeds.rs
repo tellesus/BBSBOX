@@ -36,8 +36,11 @@ fn compose(csrf: &str) -> Markup {
         csrf,
         "Post an update",
         markup! {
-            p { "Signed-in local accounts can read this update." }
-            label { "Update " textarea name="text" maxlength="16384" rows="5" required {} }
+            label {
+                "Your update "
+                span.hint { "A short note for the neighborhood. Everyone signed in to this node can read it." }
+                textarea name="text" maxlength="16384" rows="5" required {}
+            }
         },
     )
 }
@@ -129,20 +132,26 @@ async fn timeline(
         })
         .await?;
     let content = markup! {
-        p {
+        p.lede { "Updates from the neighbors you follow. Your own updates are on your public page." }
+        p.toolbar {
             a href={ "/feeds/" (account.username) "/" } { "Your public updates" }
-            " · "
             a href="/friends/" { "Friends" }
         }
-        form action="/feeds/" method="get" {
-            label { "Username " input name="username" maxlength="32" required; }
-            button type="submit" { "Find updates" }
-        }
         (compose(&csrf))
+        h2 { "Following" }
         @if posts.is_empty() {
-            p { "No updates from accounts you follow." }
+            p { "Nothing here yet. Open someone's updates and choose Follow to see them here." }
         }
         (render_posts(&posts))
+        section.panel {
+            h2 { "Find someone" }
+            form action="/feeds/" method="get" {
+                (super::field("Username", "Opens their public updates, where you can follow them.", markup! {
+                    input name="username" maxlength="32" autocapitalize="none" spellcheck="false" required;
+                }))
+                button type="submit" { "Show updates" }
+            }
+        }
     };
     Ok(page(&state, StatusCode::OK, "Your feed", content))
 }

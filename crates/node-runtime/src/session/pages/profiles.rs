@@ -87,11 +87,16 @@ async fn directory(
         })
         .await?;
     let content = markup! {
-        p { a href="/account/profile/" { "Edit your profile" } }
-        form action="/directory/" method="get" {
-            label { "Username " input name="username" maxlength="32" required; }
-            button type="submit" { "Find account" }
+        p.lede { "Everyone with an account on this node. Open a name to see their profile." }
+        p.toolbar { a href="/account/profile/" { "Edit your profile" } }
+        section.panel {
+            h2 { "Look someone up" }
+            form action="/directory/" method="get" {
+                label { "Username " input name="username" maxlength="32" autocapitalize="none" spellcheck="false" required; }
+                button type="submit" { "Find account" }
+            }
         }
+        h2 { "Accounts" }
         ul {
             @for username in &rows {
                 li { a href={ "/directory/" (username) "/" } { (username) } }
@@ -130,7 +135,7 @@ async fn profile(
     let fields = profile.fields;
     let components = profile.components;
     let content = markup! {
-        p { a href="/directory/" { "Directory" } }
+        p.back { a href="/directory/" { "Directory" } }
         @if account.username == profile.username {
             p { a href="/account/profile/" { "Edit your profile" } }
         }

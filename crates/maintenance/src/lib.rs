@@ -29,6 +29,8 @@ pub fn foundation_owner(module: &str) -> bool {
             | "gatherings"
             | "groups"
             | "files"
+            | "sync"
+            | "pigeon"
     )
 }
 pub use age::secrecy as age_secret;

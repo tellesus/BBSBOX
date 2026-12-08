@@ -1,0 +1,25 @@
+[package]
+name = "bbsbox-sync"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+publish = false
+
+[dependencies]
+bbsbox-credentials = { path = "../credentials" }
+bbsbox-event-codec = { path = "../event-codec" }
+bbsbox-event-core = { path = "../event-core" }
+bbsbox-identity = { path = "../identity" }
+bbsbox-storage = { path = "../storage" }
+ciborium = "0.2"
+ed25519-dalek = "3"
+rand_core = { version = "0.6", features = ["getrandom"] }
+rusqlite = "0.41"
+serde = { version = "1", features = ["derive"] }
+sha2 = "0.10"
+
+[dev-dependencies]
+rusqlite = "0.41"
+bbsbox-discussions = { path = "../discussions" }
+tempfile = "3"
+zeroize = "1"

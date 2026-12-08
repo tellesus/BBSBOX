@@ -8,7 +8,8 @@ Rewrite this file when work lands; don't append. History is in git and PRs, and 
 
 - **CI on `main`:** both workflows pass on `1f1b48e` ([Foundation 42561910530](https://github.com/tellesus/BBSBOX/actions/runs/42561910530), [Native client 42561910538](https://github.com/tellesus/BBSBOX/actions/runs/42561910538)).
 - **Local:** `cargo test --workspace --locked` passes on Linux, 250 tests (checked 2026-12-07).
-- **Never tested yet:** a physical appliance, a real router or radio, any phone, two nodes exchanging data, a Pigeon.
+- **Never tested yet:** a physical appliance, a real router or radio, any phone, two real nodes exchanging data, a real Pigeon trip.
+- **PR #3 (M15/M16 public A–B):** 263 workspace tests pass locally and CI is green; not merged yet.
 
 ## Modules
 
@@ -30,7 +31,10 @@ Rewrite this file when work lands; don't append. History is in git and PRs, and 
 | M11 Games | Done in CI | Demo game, signed game/core update and rollback | G1 devices |
 | M12 Maintenance | Done in CI | Signed install/update/rollback, recovery, scheduled backup | G1 physical |
 | M13 Encrypted forums | Paused at checkpoint | Slice A admission passes; Windows client persistence and signed install pass | Pinned TLS and pairing, real MLS, slices B–E |
-| M14–M19 | Not started | | |
+| M14 Complaints | Not started | | |
+| M15 Peer exchange | In progress (PR #3) | Public A–B: pinned peers, per-peer subscriptions, signed replay-safe sessions, resumable inventory/want exchange, mixed versions; 8 tests with an in-process transport | HTTPS adapter on the running node; slice C after M13/M14 |
+| M16 Pigeons | In progress (PR #3) | Public A–B: signed lump files, truncated/damaged copies resume, stamp reuse refused, signed receipts, `bbsbox-pigeon inspect`; 4 tests plus a two-node operator round trip | Shared-board web pages; credit (C) and multi-hop (E) |
+| M17–M19 | Not started | | |
 | O01–O12 | Not started | Approved, after the pilot | |
 
 ## Next step

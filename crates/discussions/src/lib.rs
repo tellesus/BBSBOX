@@ -18,10 +18,11 @@ use serde::{Deserialize, Serialize};
 
 mod markdown;
 mod revisions;
+pub mod shared;
 pub use markdown::render_markdown;
 pub use revisions::{Revision, revision};
 
-pub fn migrations() -> [Migration; 2] {
+pub fn migrations() -> [Migration; 3] {
     [
         Migration {
             module: "discussions",
@@ -32,6 +33,11 @@ pub fn migrations() -> [Migration; 2] {
             module: "discussions",
             version: 2,
             sql: include_str!("revisions.sql"),
+        },
+        Migration {
+            module: "discussions",
+            version: 3,
+            sql: include_str!("shared.sql"),
         },
     ]
 }
@@ -557,8 +563,12 @@ pub fn current_post(
 }
 
 fn payload(event: &CompleteEvent) -> Option<Payload> {
+    payload_for(event, &event.metadata().kind)
+}
+
+fn payload_for(event: &CompleteEvent, kind: &str) -> Option<Payload> {
     let value: Payload = serde_json::from_slice(event.body()).ok()?;
-    if value.valid(&event.metadata().kind) && serde_json::to_vec(&value).ok()? == event.body() {
+    if value.valid(kind) && serde_json::to_vec(&value).ok()? == event.body() {
         Some(value)
     } else {
         None

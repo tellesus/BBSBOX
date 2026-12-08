@@ -1,15 +1,15 @@
 # BBSBOX status
 
-Updated 2026-12-07 · `main` at `1f1b48e` · Current milestone: **1. Real hardware check** in the [roadmap](ROADMAP.md).
+Updated 2026-12-08 · `main` at `a7e8b26` · Current milestone: **1. Real hardware check** in the [roadmap](ROADMAP.md).
 
 Rewrite this file when work lands; don't append. History is in git and PRs, and the frozen [work ledger](docs/archive/process-2026-11/WORK_LEDGER.md) holds the detailed record through 2026-11-08.
 
 ## Health
 
-- **CI on `main`:** both workflows pass on `1f1b48e` ([Foundation 42561910530](https://github.com/tellesus/BBSBOX/actions/runs/42561910530), [Native client 42561910538](https://github.com/tellesus/BBSBOX/actions/runs/42561910538)).
-- **Local:** `cargo test --workspace --locked` passes on Linux, 250 tests (checked 2026-12-07).
+- **CI:** both workflows passed on the PR #3 head `9f71fd5`, whose tree is identical to `main` at `a7e8b26`.
+- **Local:** `cargo test --workspace --locked` passes on Linux, 264 tests (checked 2026-12-08).
 - **Never tested yet:** a physical appliance, a real router or radio, any phone, two real nodes exchanging data, a real Pigeon trip.
-- **PR #3 (M15/M16 public A–B):** 263 workspace tests pass locally and CI is green; not merged yet.
+- **Landed 2026-12-08:** PRs #4 (one roadmap and status), #5 (Maud page templates, `client/` layout), #2 (G1 phone fixes, [field-test runbook](deploy/G1_FIELD_TEST.md)), #6 (plain-HTTP welcome page for the node CA) and #3 (M15/M16 public A–B).
 
 ## Modules
 
@@ -17,7 +17,7 @@ Rewrite this file when work lands; don't append. History is in git and PRs, and 
 
 | Module | State | Evidence | Open |
 | --- | --- | --- | --- |
-| M00 Foundations | In progress | G0 passed locally; Windows signed client install, rebuild and recovery pass CI | Phone checks at G1/G2 |
+| M00 Foundations | In progress | G0 passed locally; Windows signed client install, rebuild and recovery pass CI; emulated phone rehearsal fixes and CA welcome page landed | Phone checks at G1/G2 |
 | M01 Appliance | Done in CI | Offline Debian install, network, TLS renewal, reboot, fresh media | Physical router/radio/phone (G1) |
 | M02 Storage | Done in CI | Writer, jobs, blobs, disk admission, restore | |
 | M03 Identity | Done in CI | Accounts, credentials v2, recovery, independent vectors | |
@@ -32,11 +32,11 @@ Rewrite this file when work lands; don't append. History is in git and PRs, and 
 | M12 Maintenance | Done in CI | Signed install/update/rollback, recovery, scheduled backup | G1 physical |
 | M13 Encrypted forums | Paused at checkpoint | Slice A admission passes; Windows client persistence and signed install pass | Pinned TLS and pairing, real MLS, slices B–E |
 | M14 Complaints | Not started | | |
-| M15 Peer exchange | In progress (PR #3) | Public A–B: pinned peers, per-peer subscriptions, signed replay-safe sessions, resumable inventory/want exchange, mixed versions; 8 tests with an in-process transport | HTTPS adapter on the running node; slice C after M13/M14 |
-| M16 Pigeons | In progress (PR #3) | Public A–B: signed lump files, truncated/damaged copies resume, stamp reuse refused, signed receipts, `bbsbox-pigeon inspect`; 4 tests plus a two-node operator round trip | Shared-board web pages; credit (C) and multi-hop (E) |
+| M15 Peer exchange | In progress | Public A–B: pinned peers, per-peer subscriptions, signed replay-safe sessions, resumable inventory/want exchange, mixed versions; 8 tests with an in-process transport | HTTPS adapter on the running node; slice C after M13/M14 |
+| M16 Pigeons | In progress | Public A–B: signed lump files, truncated/damaged copies resume, stamp reuse refused, signed receipts, `bbsbox-pigeon inspect`; 4 tests plus a two-node operator round trip | Shared-board web pages; credit (C) and multi-hop (E) |
 | M17–M19 | Not started | | |
 | O01–O12 | Not started | Approved, after the pilot | |
 
 ## Next step
 
-Milestone 1: pick the reused computer, router and two phones; install the signed release; record what happens here. Then start M15 slice A (public only).
+Milestone 1: pick the reused computer, router and two phones; install the signed release and follow the [G1 field-test runbook](deploy/G1_FIELD_TEST.md); record what happens here. In parallel: the M15 HTTPS peer adapter on the running node and the shared-board web pages.

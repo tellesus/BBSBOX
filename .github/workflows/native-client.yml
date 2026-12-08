@@ -1,9 +1,9 @@
 name: Native client experiment
 on:
   push:
-    paths: ['spikes/m00/native/**', 'client/identity/**', 'client/vault/**', 'crates/credentials/**', 'crates/storage/**', 'crates/maintenance/src/**', 'crates/maintenance/Cargo.toml', 'crates/maintenance/examples/client_package.rs', 'crates/maintenance/tests/client_distribution.rs', 'crates/identity/**', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', '.cargo/**', 'LICENSE.md', 'LICENSES/**', 'deploy/materials/**', 'tools/client_materials.py', 'tools/release_materials.py', 'tools/test_client_materials.py', 'deploy/client-materials/**', '.gitattributes', '.github/workflows/native-client.yml']
+    paths: ['client/native/**', 'client/identity/**', 'client/vault/**', 'crates/credentials/**', 'crates/storage/**', 'crates/maintenance/src/**', 'crates/maintenance/Cargo.toml', 'crates/maintenance/examples/client_package.rs', 'crates/maintenance/tests/client_distribution.rs', 'crates/identity/**', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', '.cargo/**', 'LICENSE.md', 'LICENSES/**', 'deploy/materials/**', 'tools/client_materials.py', 'tools/release_materials.py', 'tools/test_client_materials.py', 'deploy/client-materials/**', '.gitattributes', '.github/workflows/native-client.yml']
   pull_request:
-    paths: ['spikes/m00/native/**', 'client/identity/**', 'client/vault/**', 'crates/credentials/**', 'crates/storage/**', 'crates/maintenance/src/**', 'crates/maintenance/Cargo.toml', 'crates/maintenance/examples/client_package.rs', 'crates/maintenance/tests/client_distribution.rs', 'crates/identity/**', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', '.cargo/**', 'LICENSE.md', 'LICENSES/**', 'deploy/materials/**', 'tools/client_materials.py', 'tools/release_materials.py', 'tools/test_client_materials.py', 'deploy/client-materials/**', '.gitattributes', '.github/workflows/native-client.yml']
+    paths: ['client/native/**', 'client/identity/**', 'client/vault/**', 'crates/credentials/**', 'crates/storage/**', 'crates/maintenance/src/**', 'crates/maintenance/Cargo.toml', 'crates/maintenance/examples/client_package.rs', 'crates/maintenance/tests/client_distribution.rs', 'crates/identity/**', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', '.cargo/**', 'LICENSE.md', 'LICENSES/**', 'deploy/materials/**', 'tools/client_materials.py', 'tools/release_materials.py', 'tools/test_client_materials.py', 'deploy/client-materials/**', '.gitattributes', '.github/workflows/native-client.yml']
 permissions:
   contents: read
 jobs:
@@ -17,25 +17,25 @@ jobs:
       - run: cargo +1.99.1-x86_64-pc-windows-msvc test --locked --offline -p bbsbox-client-identity -p bbsbox-client-vault
       - run: cargo +1.99.1-x86_64-pc-windows-msvc test --locked --offline -p bbsbox-maintenance --test client_distribution
       - run: cargo +1.99.1-x86_64-pc-windows-msvc build --locked --offline -p bbsbox-maintenance --example client_package
-      - run: cargo +1.99.1-x86_64-pc-windows-msvc fetch --locked --manifest-path spikes/m00/native/Cargo.toml
-      - run: cargo +1.99.1-x86_64-pc-windows-msvc fmt --manifest-path spikes/m00/native/Cargo.toml -- --check
-      - run: cargo +1.99.1-x86_64-pc-windows-msvc build --locked --offline --manifest-path spikes/m00/native/Cargo.toml
-      - run: cargo +1.99.1-x86_64-pc-windows-msvc clippy --locked --offline --manifest-path spikes/m00/native/Cargo.toml --all-targets -- -D warnings
+      - run: cargo +1.99.1-x86_64-pc-windows-msvc fetch --locked --manifest-path client/native/Cargo.toml
+      - run: cargo +1.99.1-x86_64-pc-windows-msvc fmt --manifest-path client/native/Cargo.toml -- --check
+      - run: cargo +1.99.1-x86_64-pc-windows-msvc build --locked --offline --manifest-path client/native/Cargo.toml
+      - run: cargo +1.99.1-x86_64-pc-windows-msvc clippy --locked --offline --manifest-path client/native/Cargo.toml --all-targets -- -D warnings
       - name: Check native encrypted persistence, restart, recovery and blocked navigation
         run: |
           New-Item -ItemType Directory -Path work -Force | Out-Null
-          python spikes/m00/native/check.py --binary spikes/m00/native/target/debug/bbsbox-native-probe.exe > work/native-client.json
+          python client/native/check.py --binary client/native/target/debug/bbsbox-native-probe.exe > work/native-client.json
       - name: Prepare complete offline client materials
         run: |
-          cargo +1.99.1-x86_64-pc-windows-msvc vendor --locked --offline --versioned-dirs --sync spikes/m00/native/Cargo.toml work/client-release-vendor
+          cargo +1.99.1-x86_64-pc-windows-msvc vendor --locked --offline --versioned-dirs --sync client/native/Cargo.toml work/client-release-vendor
           python tools/client_materials.py build --commit "$env:GITHUB_SHA" --vendor work/client-release-vendor --output work/client-release-materials > work/client-materials.json
       - name: Check signed installation and actual installed-client restart/recovery
-        run: python spikes/m00/native/check_distribution.py --binary spikes/m00/native/target/debug/bbsbox-native-probe.exe --bootstrap target/debug/examples/client_package.exe --materials work/client-release-materials --commit "$env:GITHUB_SHA" > work/signed-native-client.json
+        run: python client/native/check_distribution.py --binary client/native/target/debug/bbsbox-native-probe.exe --bootstrap target/debug/examples/client_package.exe --materials work/client-release-materials --commit "$env:GITHUB_SHA" > work/signed-native-client.json
       - name: Rebuild the client from verified materials with a fresh offline dependency cache
         run: |
           $bbsboxCargo = rustup which cargo
           $bbsboxRustc = rustup which rustc
-          python spikes/m00/native/rebuild_distribution.py --materials work/client-release-materials --commit "$env:GITHUB_SHA" --cargo "$bbsboxCargo" --rustc "$bbsboxRustc" --original-binary spikes/m00/native/target/debug/bbsbox-native-probe.exe > work/offline-native-client.json
+          python client/native/rebuild_distribution.py --materials work/client-release-materials --commit "$env:GITHUB_SHA" --cargo "$bbsboxCargo" --rustc "$bbsboxRustc" --original-binary client/native/target/debug/bbsbox-native-probe.exe > work/offline-native-client.json
       - uses: actions/upload-artifact@v4
         with:
           name: windows-native-client-evidence

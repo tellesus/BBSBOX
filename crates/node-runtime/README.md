@@ -4,6 +4,8 @@ Implementation reference for [M01](../../docs/development/modules/M01-offline-ap
 
 `bbsbox-node --config <node.json>` starts the M02 single writer with M03 identity and M04 event migrations, activates the node signer, and serves the bundled shell and local account sessions over TLS. Node identity survives restart. Recovery-marked storage stays blocked. The runtime keeps signing capability private. Public `/api/v1/node` reports format, name, node ID, software version and readiness.
 
+A [proposed split](SPLIT_PLAN.md) separates operator commands, web plumbing, feature pages and the game gateway into their own crates.
+
 [The OpenAPI contract](../../protocol/http/node-runtime.openapi.json) describes public status and local account sessions.
 
 ## Local account access
@@ -21,7 +23,7 @@ sudo systemctl start bbsbox.service
 
 Setup is available only on an existing initialized node, uses its exclusive writer and succeeds once. Keep passwords out of shell arguments and history. Restart the service after setup or a failed setup attempt.
 
-The landing page at `/` links to `/login/`, `/account/` and `/status/`. The account page requires an active session. Its native sign-out form uses the same CSRF proof and storage transaction as the API. The browser shell uses prerendered SvelteKit templates. Its forms work with JavaScript disabled. The optional local script reports submission and connection state.
+The landing page at `/` links to `/login/`, `/account/` and `/status/`. The account page requires an active session. Its native sign-out form uses the same CSRF proof and storage transaction as the API. The browser shell uses prerendered SvelteKit templates. The server fills their `__BBSBOX_<SLOT>__` markers with typed [Maud](https://maud.lambda.xyz/) markup, so text is escaped by construction. Its forms work with JavaScript disabled. The optional local script reports submission and connection state.
 
 The SysOp account page links to palette preview and reset, site settings and account creation. The site editor accepts a welcome message, decorative plain-text art and the order of the installed core menu links. The settings are versioned rows in the node database and travel in core backups. A member can sign in to their account but receives a refusal on SysOp pages.
 

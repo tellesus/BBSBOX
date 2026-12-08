@@ -1091,7 +1091,7 @@
       "docs/archive/review-2026-10-25.md",
       "docs/archive/technical-plan-1.0.0.md",
       "spikes/m00/README.md",
-      "spikes/m00/mls/README.md",
+      "client/mls/README.md",
       "crates/storage/README.md",
       "crates/identity/README.md",
       "crates/credentials/README.md",

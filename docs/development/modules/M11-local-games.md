@@ -2,11 +2,11 @@
 
 Brief revision 1.1.17 · Roadmap baseline 1.1.0 · 2026-11-06 · Locked scope · Product baseline 0.6.0.
 
-**State:** Complete for the software provider. Local browser/recovery checks and signed Debian installation, enablement, complete replacement recovery and coordinated game/core update/rollback pass. G1 physical/phone acceptance remains pending.
+**State:** tracked in [STATUS](../../../STATUS.md).
 
 ## Read only this packet
 
-[START_HERE](../START_HERE.md), this brief, and [C01](../contracts/C01-storage-runtime.md), [C04](../contracts/C04-games.md).
+This brief, and [C01](../contracts/C01-storage-runtime.md), [C04](../contracts/C04-games.md).
 Look up only decision rows T10 in [DECISIONS](../DECISIONS.md). Dependency briefs are not required reading if their contract/evidence is current.
 
 **Source scope:** R07, R20, R21, R26, R27, P17, AC01, AC10, AC21, AC22. **Target gate:** G1. Scope summaries below preserve these source IDs; reconcile conflicts with the current product requirements and user instructions.
@@ -58,4 +58,4 @@ Build a small turn-based cooperative dungeon demo with persistent characters and
 
 ## Handoff
 
-Record completed slices, approved ADRs, contract/schema revisions, evidence and commit, remaining limitations and next slice in [WORK_LEDGER](../WORK_LEDGER.md). Existing scopes are approved. Every design, goal or feature change updates affected roadmap canon before completion; follow START_HERE. See [coverage](../COVERAGE.md) when changing source IDs.
+When a slice lands, update [STATUS](../../../STATUS.md). If it changes behavior or an interface described in this brief, a contract or the product spec, update that document in the same PR.

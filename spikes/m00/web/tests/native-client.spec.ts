@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { test, expect } from '@playwright/test';
 
-const screen = new URL('../../native/ui/index.html', import.meta.url).href;
+const screen = new URL('../../../../client/native/ui/index.html', import.meta.url).href;
 
 test('opening the HTML file explains the desktop requirement without crashing', async ({ page }) => {
   const errors: string[] = [];

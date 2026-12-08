@@ -11,7 +11,7 @@ import subprocess
 import tempfile
 from urllib.parse import urlsplit
 
-ROOT=Path(__file__).resolve().parents[3]
+ROOT=Path(__file__).resolve().parents[2]
 
 
 def check(binary, installed_store=None, restart_binary=None):

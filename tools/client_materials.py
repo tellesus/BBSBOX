@@ -6,14 +6,14 @@ import tarfile
 import release_materials as materials
 
 FORMAT = 'bbsbox.client-materials/v1'
-NATIVE_LOCK = 'spikes/m00/native/Cargo.lock'
+NATIVE_LOCK = 'client/native/Cargo.lock'
 SUPPLEMENTS = 'deploy/client-materials/supplements.json'
 LICENSES = 'deploy/client-materials/licenses/'
 BUILD = b'''Windows x86-64 client build. Prepare the pinned Rust 1.99.1 MSVC toolchain,
 Microsoft C++ Build Tools/Windows SDK and WebView2 separately.
 Extract source.tar and dependencies.tar into one fresh directory. From source/:
 cargo --config 'source.crates-io.replace-with="vendored-sources"' --config 'source.vendored-sources.directory="../vendor"' build --locked --offline -p bbsbox-maintenance --example client_package
-cargo --config 'source.crates-io.replace-with="vendored-sources"' --config 'source.vendored-sources.directory="../vendor"' build --locked --offline --manifest-path spikes/m00/native/Cargo.toml
+cargo --config 'source.crates-io.replace-with="vendored-sources"' --config 'source.vendored-sources.directory="../vendor"' build --locked --offline --manifest-path client/native/Cargo.toml
 The native UI is bundled directly; its build requires no npm download.
 Release trust enrollment and signing are separate operations. No release private key belongs in these materials.
 '''

@@ -17,6 +17,7 @@ fn config(directory: &std::path::Path) -> Config {
         database: directory.join("node.sqlite"),
         certificate: directory.join("server.pem"),
         certificate_key: directory.join("server-key.pem"),
+        welcome: None,
     }
 }
 #[test]
@@ -629,4 +630,73 @@ async fn local_sysop_bootstrap_and_http_session_lifecycle() {
             .contains("--background: #111111")
     );
     restarted.shutdown().await.unwrap();
+}
+#[tokio::test]
+async fn welcome_page_serves_only_the_public_card_over_plain_http() {
+    use bbsbox_node_runtime::welcome::{Welcome, router};
+    let temp = tempfile::tempdir().unwrap();
+    let mut configured = config(temp.path());
+    let welcome = Welcome {
+        port: 8080,
+        directory: temp.path().join("card"),
+    };
+    configured.welcome = Some(welcome.clone());
+    configured.validate().unwrap();
+    for (port, directory) in [
+        (80, welcome.directory.clone()),
+        (8443, welcome.directory.clone()),
+        (8080, "relative".into()),
+        (8080, temp.path().join("../card")),
+    ] {
+        let mut invalid = configured.clone();
+        invalid.welcome = Some(Welcome { port, directory });
+        assert!(invalid.validate().is_err());
+    }
+    // A missing or private-key-bearing card fails before any listener is served.
+    assert!(router(&welcome).is_err());
+    std::fs::create_dir(&welcome.directory).unwrap();
+    std::fs::write(welcome.directory.join("connect.html"), "<h1>Card</h1>").unwrap();
+    std::fs::write(welcome.directory.join("node.json"), "{}").unwrap();
+    std::fs::write(
+        welcome.directory.join("ca.pem"),
+        "-----BEGIN CERTIFICATE-----\n-----BEGIN PRIVATE KEY-----\n",
+    )
+    .unwrap();
+    assert!(router(&welcome).is_err());
+    let certificate = "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n";
+    std::fs::write(welcome.directory.join("ca.pem"), certificate).unwrap();
+    let app = router(&welcome).unwrap();
+    let get = |path: &str| {
+        let app = app.clone();
+        let request = Request::get(path).body(Body::empty()).unwrap();
+        async move { app.oneshot(request).await.unwrap() }
+    };
+    let page = get("/").await;
+    assert_eq!(page.status(), StatusCode::OK);
+    assert!(
+        page.headers()[header::CONTENT_SECURITY_POLICY]
+            .to_str()
+            .unwrap()
+            .contains("default-src 'none'")
+    );
+    assert_eq!(
+        to_bytes(page.into_body(), 1024).await.unwrap(),
+        "<h1>Card</h1>"
+    );
+    for path in ["/ca.pem", "/ca.crt"] {
+        let response = get(path).await;
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(
+            response.headers()[header::CONTENT_TYPE],
+            "application/x-x509-ca-cert"
+        );
+        assert_eq!(
+            to_bytes(response.into_body(), 1024).await.unwrap(),
+            certificate
+        );
+    }
+    assert_eq!(get("/node.json").await.status(), StatusCode::OK);
+    for path in ["/login/", "/api/v1/node", "/connect.html", "/../ca.pem"] {
+        assert_eq!(get(path).await.status(), StatusCode::NOT_FOUND, "{path}");
+    }
 }

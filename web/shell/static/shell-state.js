@@ -39,3 +39,22 @@ document.addEventListener('submit', () => {
   connectionCheck++;
   status('Waiting for the node…');
 });
+
+// New events start in the device's own time zone instead of UTC.
+for (const zone of document.querySelectorAll('input[data-device-zone]')) {
+  try {
+    const device = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (device) zone.value = device;
+  } catch {
+    // Keep the server-provided zone.
+  }
+}
+
+// Destructive actions ask before submitting.
+document.addEventListener('submit', (event) => {
+  const message = event.target.dataset?.confirm;
+  if (message && !window.confirm(message)) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }
+}, true);

@@ -149,7 +149,7 @@ async fn list(
             "Create board",
             markup! {
                 label { "Board title " input name="title" maxlength="120" required; }
-                label { "Board address " input name="board" pattern="[a-z0-9-]+" maxlength="32" required; }
+                label { "Board address " input name="board" pattern="[a-z0-9\\-]+" maxlength="32" required; }
             },
         )),
         _ => None,

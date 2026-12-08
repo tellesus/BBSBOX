@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Local file areas and SysOp permission settings.
 use super::{
-    RequestOrigin, Sessions, check_origin, form, form_access, html, password, template, text, token,
+    RequestOrigin, Sessions, check_origin, command_nonce, form, form_access, html, password,
+    template, text, token,
 };
 use axum::{
     Extension, Form, Router,
@@ -163,7 +164,7 @@ async fn area(
         @if account.role == Role::Sysop {
             p { a href={ "/files/areas/" (slug) "/settings/" } { "Area settings" } }
         }
-        p { (area.used) " of " (area.policy.quota) " bytes used." }
+        p { (size_text(area.used)) " of " (size_text(area.policy.quota)) " used." }
         @if area.policy.upload.allows(&account) {
             (transfers::upload_form(slug, &csrf))
         }
@@ -174,9 +175,13 @@ async fn area(
                 @let id = entry.id;
                 article {
                     h2 { a href={ "/files/download/" (id) "/" } { (entry.filename) } }
-                    p { (entry.size) " bytes · " (entry.media_type) }
+                    p { (size_text(entry.size)) " · " (entry.media_type) }
                     @if account.role == Role::Sysop || account.id.bytes() == &entry.owner {
-                        (form(&format!("/files/remove/{id}/"), &csrf, "Remove file", markup! {}))
+                        form action={ "/files/remove/" (id) "/" } method="post" data-confirm="Remove this file for everyone?" {
+                            input type="hidden" name="csrf" value=(csrf.as_str());
+                            input type="hidden" name="request" value=(command_nonce());
+                            button type="submit" { "Remove file" }
+                        }
                     }
                 }
             }
@@ -402,5 +407,14 @@ fn status(error: Error) -> StatusCode {
             StatusCode::SERVICE_UNAVAILABLE
         }
         _ => StatusCode::INTERNAL_SERVER_ERROR,
+    }
+}
+
+fn size_text(bytes: impl TryInto<u64>) -> String {
+    let bytes: u64 = bytes.try_into().unwrap_or(0);
+    match bytes {
+        0..1024 => format!("{bytes} bytes"),
+        1024..1_048_576 => format!("{:.1} KiB", bytes as f64 / 1024.0),
+        _ => format!("{:.1} MiB", bytes as f64 / 1_048_576.0),
     }
 }

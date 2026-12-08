@@ -412,7 +412,7 @@ fn editor(state: &Sessions, csrf: &str, item: Option<Gathering>) -> Response {
         label { "Title " input name="title" maxlength="160" value=(title) required; }
         label { "Place " input name="place" maxlength="400" value=(place) required; }
         label { "Local date and time " input type="datetime-local" name="local" value=(date) required; }
-        label { "Time zone " input name="zone" maxlength="96" value=(zone) required; }
+        label { "Time zone " input name="zone" maxlength="96" value=(zone) data-device-zone[item.is_none()] required; }
         p { "Use a time zone name such as America/Chicago." }
         label {
             "If the time occurs twice "

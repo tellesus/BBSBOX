@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Local server forms built from prerendered SvelteKit templates.
+//!
+//! The page shells come from `web/shell/compiled/*.html` and carry
+//! `__BBSBOX_<SLOT>__` markers. Every slot is filled with typed [`Markup`]
+//! produced by Maud's `html!` macro, so text is escaped by construction and
+//! raw HTML must be opted into explicitly with [`PreEscaped`].
 use super::{
     Credentials, RequestOrigin, Sessions, change_session, check_origin, cookie_header,
     current_account, password, role_name, sign_in, token, with_cookies,
@@ -17,9 +22,9 @@ use bbsbox_identity::{
     Role,
     session::{Login, csrf_from_cookie_header},
 };
+use maud::{Markup, PreEscaped, html as markup};
 use rand_core::{OsRng, RngCore};
 use serde::Deserialize;
-use std::fmt::Write;
 use zeroize::Zeroizing;
 
 const HOME: &str = include_str!("../../../../web/shell/compiled/home.html");
@@ -64,7 +69,9 @@ pub(super) fn routes() -> Router<Sessions> {
         .fallback(fallback)
 }
 
-fn template(state: &Sessions, mut source: &str, slots: &[(&str, &str)]) -> String {
+/// Fills a prerendered page shell. Each slot value is typed markup, so a
+/// caller cannot pass unescaped text by accident.
+fn template(state: &Sessions, mut source: &str, slots: &[(&str, Markup)]) -> String {
     let menu = state
         .site
         .read()
@@ -75,37 +82,58 @@ fn template(state: &Sessions, mut source: &str, slots: &[(&str, &str)]) -> Strin
         let (slot, rest) = suffix.split_once("__").expect("verified template slot");
         body.push_str(before);
         if slot == "NAV" {
-            for item in menu.split(',') {
-                body.push_str(match item {
-                    "home" => "<a href=\"/\">Home</a>",
-                    "account" => "<a href=\"/account/\">Account</a>",
-                    "status" => "<a href=\"/status/\">Status</a>",
-                    _ => unreachable!("validated menu"),
-                });
-            }
-            body.push_str("<a href=\"/discussions/\">Discussions</a>");
-            body.push_str("<a href=\"/mail/\">Mail</a>");
-            body.push_str("<a href=\"/directory/\">Directory</a>");
-            body.push_str("<a href=\"/feeds/\">Feed</a>");
-            body.push_str("<a href=\"/events/\">Events</a>");
-            body.push_str("<a href=\"/groups/\">Groups</a>");
-            body.push_str("<a href=\"/files/\">Files</a>");
-            if state.game.is_some() {
-                body.push_str("<a href=\"/games/\">Games</a>");
-            }
+            body.push_str(&navigation(menu, state.game.is_some()).0);
         } else {
             body.push_str(
-                slots
+                &slots
                     .iter()
                     .find(|(key, _)| *key == slot)
                     .expect("known template slot")
-                    .1,
+                    .1
+                    .0,
             );
         }
         source = rest;
     }
     body.push_str(source);
     body
+}
+
+fn navigation(menu: &str, games: bool) -> Markup {
+    markup! {
+        @for (href, label) in menu.split(',').map(menu_link) {
+            a href=(href) { (label) }
+        }
+        a href="/discussions/" { "Discussions" }
+        a href="/mail/" { "Mail" }
+        a href="/directory/" { "Directory" }
+        a href="/feeds/" { "Feed" }
+        a href="/events/" { "Events" }
+        a href="/groups/" { "Groups" }
+        a href="/files/" { "Files" }
+        @if games {
+            a href="/games/" { "Games" }
+        }
+    }
+}
+
+fn menu_link(item: &str) -> (&'static str, &'static str) {
+    match item {
+        "home" => ("/", "Home"),
+        "account" => ("/account/", "Account"),
+        "status" => ("/status/", "Status"),
+        _ => unreachable!("validated menu"),
+    }
+}
+
+/// Escaped plain text for a slot.
+fn text(value: &str) -> Markup {
+    markup! { (value) }
+}
+
+/// Markup this module already trusts, such as sanitized Markdown output.
+fn trusted(value: String) -> Markup {
+    PreEscaped(value)
 }
 
 fn event_key(id: EventId) -> String {
@@ -135,12 +163,18 @@ async fn form_access(
     Some((account, zeroize::Zeroizing::new(csrf.to_owned())))
 }
 
-fn form(content: &mut String, action: &str, csrf: &str, label: &str, fields: &str) {
+/// A POST form carrying the CSRF token and a fresh idempotency nonce.
+fn form(action: &str, csrf: &str, label: &str, fields: Markup) -> Markup {
     let request = command_nonce();
-    let _ = write!(
-        content,
-        "<h2>{label}</h2><form action=\"{action}\" method=\"post\"><input type=\"hidden\" name=\"csrf\" value=\"{csrf}\"><input type=\"hidden\" name=\"request\" value=\"{request}\">{fields}<button type=\"submit\">{label}</button></form>"
-    );
+    markup! {
+        h2 { (label) }
+        form action=(action) method="post" {
+            input type="hidden" name="csrf" value=(csrf);
+            input type="hidden" name="request" value=(request);
+            (fields)
+            button type="submit" { (label) }
+        }
+    }
 }
 
 fn command_nonce() -> String {
@@ -187,24 +221,9 @@ async fn fallback(
         template(
             &state,
             UNAVAILABLE,
-            &[("PAGE_TITLE", title), ("PAGE_MESSAGE", message)],
+            &[("PAGE_TITLE", text(title)), ("PAGE_MESSAGE", text(message))],
         ),
     )
-}
-
-fn escape(text: &str) -> String {
-    let mut escaped = String::with_capacity(text.len());
-    for character in text.chars() {
-        match character {
-            '&' => escaped.push_str("&amp;"),
-            '<' => escaped.push_str("&lt;"),
-            '>' => escaped.push_str("&gt;"),
-            '"' => escaped.push_str("&quot;"),
-            '\'' => escaped.push_str("&#39;"),
-            character => escaped.push(character),
-        }
-    }
-    escaped
 }
 
 async fn home(State(state): State<Sessions>) -> Response {
@@ -214,10 +233,7 @@ async fn home(State(state): State<Sessions>) -> Response {
         template(
             &state,
             HOME,
-            &[
-                ("NODE_NAME", &escape(&state.node_name)),
-                ("WELCOME", &welcome),
-            ],
+            &[("NODE_NAME", text(&state.node_name)), ("WELCOME", welcome)],
         ),
     )
 }
@@ -227,8 +243,8 @@ fn render_login(state: &Sessions, status: StatusCode, message: &str) -> Response
         state,
         SIGN_IN,
         &[
-            ("LOGIN_MESSAGE", message),
-            ("NODE_NAME", &escape(&state.node_name)),
+            ("LOGIN_MESSAGE", text(message)),
+            ("NODE_NAME", text(&state.node_name)),
         ],
     );
     html(status, body)
@@ -283,19 +299,25 @@ async fn account(
     let Ok(csrf) = csrf_from_cookie_header(&cookies) else {
         return Ok(Redirect::to("/login/").into_response());
     };
-    let sysop_links = if account.role == Role::Sysop {
-        "<p><a href=\"/settings/theme/\">Theme settings</a> · <a href=\"/settings/site/\">Site settings</a> · <a href=\"/settings/accounts/\">Create account</a></p>"
-    } else {
-        ""
+    let sysop_links = markup! {
+        @if account.role == Role::Sysop {
+            p {
+                a href="/settings/theme/" { "Theme settings" }
+                " · "
+                a href="/settings/site/" { "Site settings" }
+                " · "
+                a href="/settings/accounts/" { "Create account" }
+            }
+        }
     };
     let body = template(
         &state,
         ACCOUNT,
         &[
-            ("CSRF", csrf),
-            ("ROLE", role_name(account.role)),
+            ("CSRF", text(csrf)),
+            ("ROLE", text(role_name(account.role))),
             ("SYSOP_LINK", sysop_links),
-            ("USERNAME", &escape(&account.username)),
+            ("USERNAME", text(&account.username)),
         ],
     );
     Ok(html(StatusCode::OK, body))

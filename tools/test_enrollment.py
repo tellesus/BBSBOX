@@ -45,6 +45,19 @@ class EnrollmentTests(unittest.TestCase):
         self.assertNotIn('private', (output/'node.json').read_text(encoding='utf-8'))
         with self.assertRaises(FileExistsError): self.export()
 
+    def test_welcome_page_card_lists_plain_http_addresses_and_phone_steps(self):
+        self.assertNotIn('http://', (lambda: (self.export(), (self.root/'public/connect.html').read_text(encoding='utf-8'))[1])().replace('https://', ''))
+        (self.root/'public').rename(self.root/'without-welcome')
+        self.config['welcome'] = dict(port=8080, directory='/opt/bbsbox/enrollment')
+        self.export(); card = (self.root/'public/connect.html').read_text(encoding='utf-8')
+        for link in ['http://'+self.installation['hostname']+'/', 'http://192.168.50.1/', 'http://[fd42:bb50::1]/']:
+            self.assertIn(f'href="{link}"', card)
+        self.assertIn('Certificate Trust Settings', card)
+        self.assertIn('Install a certificate', card)
+        (self.root/'public').rename(self.root/'with-welcome')
+        self.config['welcome'] = dict(port=8080, directory='/x', extra=1)
+        with self.assertRaises(ValueError): self.export()
+
     def test_signed_installation_uses_the_same_public_enrollment_boundary(self):
         self.installation['format']='bbsbox.install/v1'
         self.installation['release_id']='b'*64

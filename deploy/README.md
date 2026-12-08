@@ -44,6 +44,8 @@ python3 deploy/network_profile.py --profile deploy/network.example.json --output
 
 Replace the example hostname with the installation's node-ID-suffixed name and select actual interface names/static addresses. Networks must be nonoverlapping RFC1918 IPv4 or ULA IPv6 subnets. This profile uses the isolated router for client address assignment; it does not run DHCP or provide internet routing. Peer interfaces require an explicit `peer` role; the shipped example has none. Application federation still requires separately approved peers.
 
+Set `"welcome_port"` to an unprivileged port such as 8080 to serve a plain-HTTP welcome page on client interfaces. It serves only the public connection card, `ca.pem` and `node.json`, so phones can fetch the CA before trusting it; the firewall redirects port 80 to it, and the card adds iPhone and Android trust steps.
+
 Set `"prepare_game_host": true` in the network profile to reserve the corresponding `bbsbox-game-<node suffix>.home.arpa` name on local DNS and include it in the node's TLS leaf. The alias uses the same local addresses and HTTPS port. The public connection card lists the core addresses. Game activation is a separate appliance step.
 
 For a fresh signed game package, add `--enable-game` to the first offline `configure_network.py` run. The isolated worker and game hostname become available on the next boot. Use the complete game-node backup profile for retained saves. Game-aware installed updates are still in development.
@@ -116,6 +118,8 @@ For a development node running the demo, stop the node and its game worker. Run 
 On the signed appliance, `backup_node.py` captures the complete game profile when a save is retained. For fresh replacement media use the signed `recover_release.py` flow with `--game-node`, the matching game package and the existing source retirement or loss declaration. The replacement keeps the original node identity and game save and boots on loopback. Run fresh network preparation with `--enable-game` to reopen the game host.
 
 ## Router/AP settings for the G1 hardware check
+
+Step-by-step instructions and a results sheet for the first physical run are in [G1_FIELD_TEST.md](G1_FIELD_TEST.md).
 
 Use an isolated local SSID bridged to the node's client interface. For the current example profile:
 

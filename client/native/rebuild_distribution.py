@@ -37,7 +37,7 @@ def rebuild(materials, commit, cargo, rustc, original):
     elapsed = {}
     for name, arguments in (
         ('bootstrap', ['-p', 'bbsbox-maintenance', '--example', 'client_package']),
-        ('native', ['--manifest-path', 'spikes/m00/native/Cargo.toml']),
+        ('native', ['--manifest-path', 'client/native/Cargo.toml']),
     ):
         started = time.monotonic()
         with (directory / (name + '-build.log')).open('wb') as log:

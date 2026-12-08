@@ -29,6 +29,18 @@ def ca_fingerprint(ca):
     return data, fingerprint
 
 
+def local_hosts(origins, hostname):
+    hosts = []
+    for origin in origins:
+        host = urlsplit(origin).hostname
+        if host in (hostname, 'localhost'): continue
+        address = ipaddress.ip_address(host)
+        if address.is_loopback: continue
+        literal = f'[{address}]' if address.version == 6 else str(address)
+        if literal not in hosts: hosts.append(literal)
+    return hosts
+
+
 def export(installation, config, ca, output):
     installed = read_json(installation); settings = read_json(config)
     node_id = installed.get('node_id', '')
@@ -53,6 +65,9 @@ def export(installation, config, ca, output):
             address = ipaddress.ip_address(uri.hostname)
             allowed = address.is_loopback or address.is_link_local or (address.version == 4 and any(address in ipaddress.ip_network(net) for net in ['10.0.0.0/8','172.16.0.0/12','192.168.0.0/16'])) or (address.version == 6 and address in ipaddress.ip_network('fc00::/7'))
             if not allowed: raise ValueError('Enrollment addresses must be local')
+    welcome = settings.get('welcome')
+    if welcome is not None and (not isinstance(welcome, dict) or set(welcome) != {'port', 'directory'}):
+        raise ValueError('Unexpected welcome page configuration')
     certificate, fingerprint = ca_fingerprint(ca)
     if installed.get('ca_sha256') != fingerprint: raise ValueError('CA fingerprint differs from the installation record')
     public = dict(format='bbsbox.public-enrollment/v1', name=name, node_id=node_id, hostname=hostname, origins=origins, ca_sha256=fingerprint, ca_file='ca.pem')
@@ -61,6 +76,12 @@ def export(installation, config, ca, output):
     card += f'<h1>{html.escape(name)}</h1><p>Join this node’s local Wi-Fi, then open one of these addresses:</p><ul>{links}</ul>'
     card += '<h2>Local certificate</h2><p>Compare this SHA-256 fingerprint with a copy supplied directly by the SysOp before trusting the CA. A copy downloaded from the same connection is not an independent comparison.</p>'
     card += f'<p><code>{fingerprint}</code></p><p><a href="ca.pem" download>Public CA certificate</a></p><p>Use your device’s certificate settings to trust this CA for this node. This card does not change trust settings. Keep your device’s date and time correct. If a certificate warning remains after enrollment, ask the SysOp to check the local address, certificate and clock.</p>'
+    if welcome:
+        plain = [f'http://{hostname}/'] + [f'http://{host}/' for host in local_hosts(origins, hostname)]
+        card += '<p>Phones can open this card and download the certificate without a warning at: ' + ', '.join(f'<a href="{html.escape(link, quote=True)}">{html.escape(link)}</a>' for link in plain) + '</p>'
+    card += '<h3>iPhone and iPad</h3><ol><li>Open the certificate link in Safari and allow the download.</li><li>Open Settings, tap Profile Downloaded, and install it.</li><li>Open Settings &gt; General &gt; About &gt; Certificate Trust Settings and turn on full trust for this BBSBOX CA.</li></ol>'
+    card += '<h3>Android</h3><ol><li>Download the certificate.</li><li>Open Settings &gt; Security &gt; Encryption &amp; credentials &gt; Install a certificate &gt; CA certificate (the wording varies by phone), and pick the downloaded file.</li></ol>'
+    card += '<p>If the BBSBOX name does not load while mobile data is on, use the numbered address or turn mobile data off.</p>'
     card += f'<p>Node ID: <code>{node_id}</code></p></html>\n'
     output = Path(output).absolute()
     if output != output.resolve(): raise ValueError('Output must not traverse symlinks')

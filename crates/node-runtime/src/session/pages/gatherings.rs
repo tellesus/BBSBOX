@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Public local gatherings and organizer controls.
 use super::{
-    RequestOrigin, Sessions, check_origin, escape, event_id, event_key, form, form_access, html,
-    password, template, token,
+    RequestOrigin, Sessions, check_origin, event_id, event_key, form, form_access, html, password,
+    template, text, token, trusted,
 };
 use axum::{
     Extension, Form, Router,
@@ -23,6 +23,7 @@ use bbsbox_storage::{
     open_reader,
     writer::Priority,
 };
+use maud::{Markup, html as markup};
 use serde::{Deserialize, Serialize};
 use std::{fmt::Write, sync::Arc};
 use zeroize::Zeroizing;
@@ -68,16 +69,13 @@ pub(in crate::session) fn profile_provider() -> Provider<Vec<Link>> {
     })
 }
 
-fn page(state: &Sessions, status: StatusCode, title: &str, content: &str) -> Response {
+fn page(state: &Sessions, status: StatusCode, title: &str, content: Markup) -> Response {
     html(
         status,
         template(
             state,
             TEMPLATE,
-            &[
-                ("EVENTS_TITLE", &escape(title)),
-                ("EVENTS_CONTENT", content),
-            ],
+            &[("EVENTS_TITLE", text(title)), ("EVENTS_CONTENT", content)],
         ),
     )
 }
@@ -87,7 +85,7 @@ fn problem(state: &Sessions, status: StatusCode, reason: &str) -> Response {
         state,
         status,
         reason,
-        "<p><a href=\"/events/\">Events</a></p>",
+        markup! { p { a href="/events/" { "Events" } } },
     )
 }
 
@@ -119,39 +117,41 @@ async fn index(
     let rows = state
         .read(move |_, path| Ok(events::list(&open_reader(path)?, None, after)?))
         .await?;
-    let mut content = String::from(
-        "<p><a href=\"/events/new/\">Create an event</a> · <a href=\"/events/calendar/\">Calendar</a> · <a href=\"/events/invitations/\">Your invitations</a></p>",
-    );
-    event_list(&mut content, &rows, "No events to show.");
-    Ok(page(&state, StatusCode::OK, "Events", &content))
+    let content = markup! {
+        p {
+            a href="/events/new/" { "Create an event" }
+            " · "
+            a href="/events/calendar/" { "Calendar" }
+            " · "
+            a href="/events/invitations/" { "Your invitations" }
+        }
+        (event_list(&rows, "No events to show."))
+    };
+    Ok(page(&state, StatusCode::OK, "Events", content))
 }
 
-fn event_list(content: &mut String, rows: &[Gathering], empty: &str) {
-    if rows.is_empty() {
-        let _ = write!(content, "<p>{empty}</p>");
-    } else {
-        content.push_str("<ul>");
-        for row in rows.iter().take(events::PAGE_SIZE) {
-            let cancelled = if row.cancelled { " · Cancelled" } else { "" };
-            let _ = write!(
-                content,
-                "<li><a href=\"/events/{}/\">{}</a> · {}{cancelled}</li>",
-                row.id,
-                escape(&row.details.title),
-                when(&row.details.schedule)
-            );
-        }
-        content.push_str("</ul>");
-        if let Some(last) = rows
-            .get(events::PAGE_SIZE - 1)
-            .filter(|_| rows.len() > events::PAGE_SIZE)
-        {
-            let _ = write!(
-                content,
-                "<p><a href=\"?time={}&amp;id={}\">More events</a></p>",
-                last.details.schedule.utc_millis(),
-                last.id
-            );
+fn event_list(rows: &[Gathering], empty: &str) -> Markup {
+    markup! {
+        @if rows.is_empty() {
+            p { (empty) }
+        } @else {
+            ul {
+                @for row in rows.iter().take(events::PAGE_SIZE) {
+                    li {
+                        a href={ "/events/" (row.id) "/" } { (row.details.title) }
+                        " · " (when(&row.details.schedule))
+                        @if row.cancelled { " · Cancelled" }
+                    }
+                }
+            }
+            @if let Some(last) = rows
+                .get(events::PAGE_SIZE - 1)
+                .filter(|_| rows.len() > events::PAGE_SIZE)
+            {
+                p {
+                    a href={ "?time=" (last.details.schedule.utc_millis()) "&id=" (last.id) } { "More events" }
+                }
+            }
         }
     }
 }
@@ -178,37 +178,32 @@ async fn inbox(
             )?)
         })
         .await?;
-    let mut content = String::from("<p><a href=\"/events/\">Events</a></p>");
-    if rows.is_empty() {
-        content.push_str("<p>No invitations to show.</p>");
-    } else {
-        content.push_str("<ul>");
-        for row in rows.iter().take(invitations::PAGE_SIZE) {
-            let cancelled = if row.cancelled { " · Cancelled" } else { "" };
-            let _ = write!(
-                content,
-                "<li><a href=\"/events/{}/\">{}</a> · Invited by {}{cancelled}</li>",
-                row.gathering,
-                escape(&row.title),
-                escape(&row.organizer)
-            );
+    let content = markup! {
+        p { a href="/events/" { "Events" } }
+        @if rows.is_empty() {
+            p { "No invitations to show." }
+        } @else {
+            ul {
+                @for row in rows.iter().take(invitations::PAGE_SIZE) {
+                    li {
+                        a href={ "/events/" (row.gathering) "/" } { (row.title) }
+                        " · Invited by " (row.organizer)
+                        @if row.cancelled { " · Cancelled" }
+                    }
+                }
+            }
+            @if let Some(last) = rows
+                .get(invitations::PAGE_SIZE - 1)
+                .filter(|_| rows.len() > invitations::PAGE_SIZE)
+            {
+                p { a href={ "?time=" (last.sent_at) "&id=" (event_key(last.event)) } { "Older invitations" } }
+            }
         }
-        content.push_str("</ul>");
-        if let Some(last) = rows
-            .get(invitations::PAGE_SIZE - 1)
-            .filter(|_| rows.len() > invitations::PAGE_SIZE)
-        {
-            let _ = write!(
-                content,
-                "<p><a href=\"?time={}&amp;id={}\">Older invitations</a></p>",
-                last.sent_at,
-                event_key(last.event)
-            );
-        }
-    }
-    Ok(page(&state, StatusCode::OK, "Your invitations", &content))
+    };
+    Ok(page(&state, StatusCode::OK, "Your invitations", content))
 }
 
+/// Plain-text schedule summary; callers render it through Maud, which escapes it.
 fn when(schedule: &Schedule) -> String {
     let local = schedule.local().replace('T', " ");
     let seconds = schedule.offset_seconds().unsigned_abs();
@@ -221,11 +216,7 @@ fn when(schedule: &Schedule) -> String {
     if !seconds.is_multiple_of(60) {
         let _ = write!(offset, ":{:02}", seconds % 60);
     }
-    format!(
-        "{} · {} (UTC{offset})",
-        escape(&local),
-        escape(schedule.zone())
-    )
+    format!("{local} · {} (UTC{offset})", schedule.zone())
 }
 
 async fn read_one(state: &Sessions, id: &str) -> Result<Option<Gathering>, StatusCode> {
@@ -250,58 +241,61 @@ async fn view(
     };
     let id = item.id;
     let details = item.details;
-    let mut content = String::from("<p><a href=\"/events/\">Events</a></p>");
-    if item.cancelled {
-        content.push_str("<p><strong>Cancelled</strong></p>");
-    }
-    let _ = write!(
-        content,
-        "<dl><dt>When</dt><dd>{}</dd><dt>Where</dt><dd>{}</dd><dt>Host</dt><dd><a href=\"/directory/{}/\">{}</a></dd></dl>",
-        when(&details.schedule),
-        escape(&details.place),
-        item.username,
-        item.username
-    );
-    content.push_str(&bbsbox_discussions::render_markdown(&details.description));
-    calendar::render_attendance(&state, account.id, id, item.cancelled, &csrf, &mut content)
-        .await?;
-    if account.id.bytes() == &item.organizer {
-        let count = state
-            .read(move |_, path| {
-                Ok(invitations::sent_count(
-                    &open_reader(path)?,
-                    account.id,
-                    id,
-                )?)
-            })
-            .await?;
-        let _ = write!(content, "<p>Invitations sent on this node: {count}</p>");
-    }
-    if account.id.bytes() == &item.organizer && !item.cancelled {
-        let _ = write!(
-            content,
-            "<p><a href=\"/events/{id}/edit/\">Edit event</a></p>"
-        );
-        let fields = format!(
-            "<input type=\"hidden\" name=\"previous\" value=\"{}\">",
-            event_key(item.revision)
-        );
-        form(
-            &mut content,
-            &format!("/events/{id}/cancel/"),
-            &csrf,
-            "Cancel event",
-            &fields,
-        );
-        form(
-            &mut content,
-            &format!("/events/{id}/invite/"),
-            &csrf,
-            "Send invitations",
-            "<label>Local usernames, separated by commas <input name=\"recipients\" maxlength=\"660\" required></label>",
-        );
-    }
-    Ok(page(&state, StatusCode::OK, &details.title, &content))
+    let attendance =
+        calendar::render_attendance(&state, account.id, id, item.cancelled, &csrf).await?;
+    let organizer = account.id.bytes() == &item.organizer;
+    let sent = if organizer {
+        Some(
+            state
+                .read(move |_, path| {
+                    Ok(invitations::sent_count(
+                        &open_reader(path)?,
+                        account.id,
+                        id,
+                    )?)
+                })
+                .await?,
+        )
+    } else {
+        None
+    };
+    let content = markup! {
+        p { a href="/events/" { "Events" } }
+        @if item.cancelled {
+            p { strong { "Cancelled" } }
+        }
+        dl {
+            dt { "When" } dd { (when(&details.schedule)) }
+            dt { "Where" } dd { (details.place) }
+            dt { "Host" } dd { a href={ "/directory/" (item.username) "/" } { (item.username) } }
+        }
+        (trusted(bbsbox_discussions::render_markdown(&details.description)))
+        (attendance)
+        @if let Some(count) = sent {
+            p { "Invitations sent on this node: " (count) }
+        }
+        @if organizer && !item.cancelled {
+            p { a href={ "/events/" (id) "/edit/" } { "Edit event" } }
+            (form(
+                &format!("/events/{id}/cancel/"),
+                &csrf,
+                "Cancel event",
+                markup! { input type="hidden" name="previous" value=(event_key(item.revision)); },
+            ))
+            (form(
+                &format!("/events/{id}/invite/"),
+                &csrf,
+                "Send invitations",
+                markup! {
+                    label {
+                        "Local usernames, separated by commas "
+                        input name="recipients" maxlength="660" required;
+                    }
+                },
+            ))
+        }
+    };
+    Ok(page(&state, StatusCode::OK, &details.title, content))
 }
 
 #[derive(Deserialize)]
@@ -405,31 +399,35 @@ fn editor(state: &Sessions, csrf: &str, item: Option<Gathering>) -> Response {
         || ("/events/new/".into(), "Create event"),
         |item| (format!("/events/{}/edit/", item.id), "Save changes"),
     );
-    let mut fields = String::new();
-    if let Some(item) = &item {
-        let _ = write!(
-            fields,
-            "<input type=\"hidden\" name=\"previous\" value=\"{}\">",
-            event_key(item.revision)
-        );
-    }
     let detail = item.as_ref().map(|item| &item.details);
     let title = detail.map_or("", |item| &item.title);
     let place = detail.map_or("", |item| &item.place);
     let description = detail.map_or("", |item| &item.description);
     let date = detail.map_or("", |item| item.schedule.local());
     let zone = detail.map_or("UTC", |item| item.schedule.zone());
-    let _ = write!(
-        fields,
-        "<label>Title <input name=\"title\" maxlength=\"160\" value=\"{}\" required></label><label>Place <input name=\"place\" maxlength=\"400\" value=\"{}\" required></label><label>Local date and time <input type=\"datetime-local\" name=\"local\" value=\"{}\" required></label><label>Time zone <input name=\"zone\" maxlength=\"96\" value=\"{}\" required></label><p>Use a time zone name such as America/Chicago.</p><label>If the time occurs twice <select name=\"occurrence\"><option value=\"\">Choose if needed</option><option value=\"first\">First occurrence</option><option value=\"second\">Second occurrence</option></select></label><label>Description <textarea name=\"description\" maxlength=\"16384\" rows=\"6\">\n{}</textarea></label>",
-        escape(title),
-        escape(place),
-        escape(date),
-        escape(zone),
-        escape(description)
-    );
-    let mut content = String::from("<p><a href=\"/events/\">Events</a></p>");
-    form(&mut content, &path, csrf, label, &fields);
+    let fields = markup! {
+        @if let Some(item) = &item {
+            input type="hidden" name="previous" value=(event_key(item.revision));
+        }
+        label { "Title " input name="title" maxlength="160" value=(title) required; }
+        label { "Place " input name="place" maxlength="400" value=(place) required; }
+        label { "Local date and time " input type="datetime-local" name="local" value=(date) required; }
+        label { "Time zone " input name="zone" maxlength="96" value=(zone) data-device-zone[item.is_none()] required; }
+        p { "Use a time zone name such as America/Chicago." }
+        label {
+            "If the time occurs twice "
+            select name="occurrence" {
+                option value="" { "Choose if needed" }
+                option value="first" { "First occurrence" }
+                option value="second" { "Second occurrence" }
+            }
+        }
+        label { "Description " textarea name="description" maxlength="16384" rows="6" { "\n" (description) } }
+    };
+    let content = markup! {
+        p { a href="/events/" { "Events" } }
+        (form(&path, csrf, label, fields))
+    };
     page(
         state,
         StatusCode::OK,
@@ -438,7 +436,7 @@ fn editor(state: &Sessions, csrf: &str, item: Option<Gathering>) -> Response {
         } else {
             "New event"
         },
-        &content,
+        content,
     )
 }
 

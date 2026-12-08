@@ -51,6 +51,18 @@
         "Apache-2.0.txt"
       ]
     },
+    "maud-0.27.0": {
+      "choice": "Apache-2.0",
+      "files": [
+        "Apache-2.0.txt"
+      ]
+    },
+    "maud_macros-0.27.0": {
+      "choice": "Apache-2.0",
+      "files": [
+        "Apache-2.0.txt"
+      ]
+    },
     "rsqlite-vfs-0.2.0": {
       "choice": "MIT",
       "files": [

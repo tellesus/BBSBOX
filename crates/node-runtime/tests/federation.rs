@@ -43,6 +43,7 @@ impl Node {
                 database,
                 certificate: configuration.join("tls/server.pem"),
                 certificate_key: configuration.join("tls/server-key.pem"),
+                welcome: None,
             })
             .unwrap(),
         )

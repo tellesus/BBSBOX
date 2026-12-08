@@ -29,6 +29,7 @@ mod games;
 pub mod operator;
 pub mod release_operator;
 mod session;
+pub mod welcome;
 use tower::ServiceExt;
 /// No filesystem, identity or listener is opened when reporting compiled compatibility.
 pub fn release_profile() -> bbsbox_maintenance::release_payload::RuntimeProfile {
@@ -78,6 +79,8 @@ pub struct Config {
     pub database: PathBuf,
     pub certificate: PathBuf,
     pub certificate_key: PathBuf,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub welcome: Option<welcome::Welcome>,
 }
 impl Config {
     pub fn read(path: &Path) -> Result<Self> {
@@ -118,6 +121,9 @@ impl Config {
             {
                 return Err("bind must be an explicit local address and unprivileged port".into());
             }
+        }
+        if let Some(welcome) = &self.welcome {
+            welcome.validate(self.bind.port())?;
         }
         if self.additional_origins.len() > 8 {
             return Err("at most eight additional local origins are supported".into());
@@ -477,12 +483,34 @@ async fn serve_existing_with_game_backend(
         prepared.push(axum_server::from_tcp_rustls(listener, tls.clone())?.handle(handle.clone()));
         handles.push(handle);
     }
+    // The plain-HTTP welcome listeners serve only the public card; bind them up front too.
+    let mut welcome_listeners = Vec::new();
+    let welcome_router = match &config.welcome {
+        Some(welcome) => {
+            let router = welcome::router(welcome)?;
+            for address in std::iter::once(&config.bind).chain(&config.additional_binds) {
+                let address = SocketAddr::new(address.ip(), welcome.port);
+                let listener = tokio::net::TcpListener::bind(address).await?.into_std()?;
+                let handle = axum_server::Handle::new();
+                welcome_listeners.push(axum_server::from_tcp(listener)?.handle(handle.clone()));
+                handles.push(handle);
+            }
+            Some(router)
+        }
+        None => None,
+    };
     let runtime = Runtime::start_expected(&config, registry, Some(expected), game_backend).await?;
     let router = app(&config, &runtime)?;
     let mut servers = tokio::task::JoinSet::new();
     for server in prepared {
         let service = router.clone().into_make_service();
         servers.spawn(async move { server.serve(service).await });
+    }
+    if let Some(welcome_router) = welcome_router {
+        for server in welcome_listeners {
+            let service = welcome_router.clone().into_make_service();
+            servers.spawn(async move { server.serve(service).await });
+        }
     }
     println!("BBSBOX {} at {}", runtime.info().node_id, config.origin);
     let mut outcome: Result<()> = tokio::select! {

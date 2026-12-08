@@ -10,10 +10,11 @@ from urllib.parse import urlsplit
 FORMAT = 'bbsbox.local-network/v1'
 PRIVATE = [ipaddress.ip_network(value) for value in ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', 'fc00::/7']]
 REQUIRED = {'format', 'hostname', 'https_port', 'interfaces'}
+WELCOME_DIRECTORY = '/opt/bbsbox/enrollment'
 
 
 def validate(profile):
-    if not isinstance(profile, dict) or not REQUIRED <= profile.keys() or profile.keys() - REQUIRED - {'prepare_game_host'} or profile['format'] != FORMAT:
+    if not isinstance(profile, dict) or not REQUIRED <= profile.keys() or profile.keys() - REQUIRED - {'prepare_game_host', 'welcome_port'} or profile['format'] != FORMAT:
         raise ValueError('Unknown local-network profile fields/format')
     if type(profile.get('prepare_game_host', False)) is not bool:
         raise ValueError('Game host preparation requires a boolean')
@@ -21,6 +22,8 @@ def validate(profile):
         raise ValueError('Use the installation node-ID-suffixed home.arpa name')
     if type(profile['https_port']) is not int or not 1024 <= profile['https_port'] <= 65535:
         raise ValueError('HTTPS requires an unprivileged port')
+    if 'welcome_port' in profile and (type(profile['welcome_port']) is not int or not 1024 <= profile['welcome_port'] <= 65535 or profile['welcome_port'] == profile['https_port']):
+        raise ValueError('The welcome page requires its own unprivileged port')
     interfaces = profile['interfaces']
     if not isinstance(interfaces, list) or not 1 <= len(interfaces) <= 8:
         raise ValueError('Declare one to eight local interfaces')
@@ -66,7 +69,8 @@ def game_origin(profile):
 
 def render(profile):
     validate(profile)
-    port = profile['https_port']; hostname = profile['hostname']
+    port = profile['https_port']; hostname = profile['hostname']; welcome = profile.get('welcome_port')
+    redirects = []
     inbound = ['iifname "lo" ip saddr 127.0.0.0/8 ip daddr 127.0.0.0/8 accept', 'iifname "lo" ip6 saddr ::1 ip6 daddr ::1 accept', 'ct state invalid drop']
     outbound = ['oifname "lo" ip saddr 127.0.0.0/8 ip daddr 127.0.0.0/8 accept', 'oifname "lo" ip6 saddr ::1 ip6 daddr ::1 accept', 'ct state invalid drop']
     files = {}; hosts = []; listeners = ['127.0.0.1', '::1']
@@ -83,6 +87,10 @@ def render(profile):
             inbound += [f'{incoming} ct state established,related accept', f'{incoming} tcp dport {{ 53, {port} }} accept', f'{incoming} udp dport 53 accept']
             outbound.append(f'{outgoing} ct state established,related accept')
             if interface['role'] == 'peer': outbound.append(f'{outgoing} tcp dport {port} accept')
+            if welcome and interface['role'] == 'client':
+                # Plain HTTP serves only the public connection card; port 80 is redirected to it.
+                inbound.append(f'{incoming} tcp dport {welcome} accept')
+                redirects.append(f'iifname "{name}" {family} saddr {net} {family} daddr {own} tcp dport 80 redirect to :{welcome}')
             hosts.append(str(own)); listeners.append(str(own))
         # IPv6 neighbor discovery is link-local control traffic, never a WAN route grant.
         if any(address.version == 6 for address in addresses):
@@ -93,6 +101,8 @@ def render(profile):
     chains = []
     for name, rules in [('input', inbound), ('output', outbound), ('forward', [])]:
         chains.append(f' chain {name} {{\n  type filter hook {name} priority filter; policy drop;\n' + ''.join(f'  {rule}\n' for rule in rules) + '  counter drop\n }\n')
+    if redirects:
+        chains.append(' chain prerouting {\n  type nat hook prerouting priority dstnat; policy accept;\n' + ''.join(f'  {rule}\n' for rule in redirects) + ' }\n')
     files['bbsbox.nft'] = '# Replaces only the owned table, in one nft transaction.\nadd table inet bbsbox_boundary\nflush table inet bbsbox_boundary\ntable inet bbsbox_boundary {\n' + ''.join(chains) + '}\n'
     game = game_origin(profile)
     dns_names = [hostname]
@@ -104,6 +114,8 @@ def render(profile):
     origins = dict(bind=binds[0], additional_binds=binds[1:], origin=f'https://{hostname}:{port}', additional_origins=['https://'+bind for bind in binds])
     if game:
         origins['game_origin'] = game
+    if welcome:
+        origins['welcome'] = dict(port=welcome, directory=WELCOME_DIRECTORY)
     files['origins.json'] = json.dumps(origins, indent=2)+'\n'
     files['profile.json'] = json.dumps(profile, indent=2)+'\n'
     return files

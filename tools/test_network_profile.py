@@ -30,6 +30,22 @@ class ProfileTests(unittest.TestCase):
             profile['interfaces'].append(dict(name='peer0', role='peer', addresses=[subnet]))
             with self.assertRaises(ValueError): network.render(profile)
 
+    def test_welcome_port_redirects_plain_http_on_client_interfaces_only(self):
+        self.assertNotIn('nat', network.render(self.profile)['bbsbox.nft'])
+        profile = copy.deepcopy(self.profile); profile['welcome_port'] = 8080
+        profile['interfaces'].append(dict(name='peer0', role='peer', addresses=['10.9.0.1/24']))
+        files = network.render(profile); rules = files['bbsbox.nft']
+        self.assertIn('type nat hook prerouting priority dstnat; policy accept;', rules)
+        self.assertIn('iifname "bbs-client" ip saddr 192.168.50.0/24 ip daddr 192.168.50.1 tcp dport 80 redirect to :8080', rules)
+        self.assertIn('iifname "bbs-client" ip6 saddr fd42:bb50::/64 ip6 daddr fd42:bb50::1 tcp dport 80 redirect to :8080', rules)
+        self.assertIn('iifname "bbs-client" ip saddr 192.168.50.0/24 ip daddr 192.168.50.1 tcp dport 8080 accept', rules)
+        self.assertNotIn('"peer0" ip saddr 10.9.0.0/24 ip daddr 10.9.0.1 tcp dport 8080', rules)
+        self.assertNotIn('"peer0" ip saddr 10.9.0.0/24 ip daddr 10.9.0.1 tcp dport 80 ', rules)
+        self.assertEqual(json.loads(files['origins.json'])['welcome'], dict(port=8080, directory='/opt/bbsbox/enrollment'))
+        for value in [80, 8443, True, '8080', 70000]:
+            profile['welcome_port'] = value
+            with self.subTest(value=value), self.assertRaises(ValueError): network.render(profile)
+
     def test_unknown_roles_fields_and_nonlocal_names_fail_before_output_creation(self):
         for key, value in [('hostname', 'example.com'), ('https_port', True), ('https_port', 443), ('interfaces', [])]:
             profile = copy.deepcopy(self.profile); profile[key] = value

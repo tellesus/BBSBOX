@@ -65,7 +65,7 @@ def prepare(request,executable,verified,work):
     previous=enrollment.read_json(configuration/'installation.json')
     ca=configuration/'tls/ca.pem';ca_key=configuration/'tls/ca-key.pem'
     public=enrollment.export(configuration/'installation.json',configuration/'node.json',ca,work/'source-enrollment')
-    allowed={'format','name','bind','origin','database','certificate','certificate_key','additional_binds','additional_origins'}
+    allowed={'format','name','bind','origin','database','certificate','certificate_key','additional_binds','additional_origins','welcome'}
     if request.game_node:allowed.add('game_origin')
     if public['node_id']!=request.node or settings.get('database')!='/var/lib/bbsbox/node.sqlite' or set(settings)-allowed:
         raise ValueError('Recovery requires matching installed appliance configuration')
@@ -76,7 +76,7 @@ def prepare(request,executable,verified,work):
     leaf_dir=work/'replacement-leaf';leaf_dir.mkdir(mode=0o700)
     (leaf_dir/'server.pem').write_bytes(leaf['certificate']);(leaf_dir/'server-key.pem').write_bytes(leaf['key'])
     settings.update(bind=f'127.0.0.1:{port}',origin=origin,certificate='/etc/bbsbox/'+(relative/'server.pem').as_posix(),certificate_key='/etc/bbsbox/'+(relative/'server-key.pem').as_posix())
-    for key in ['additional_binds','additional_origins','game_origin']:settings.pop(key,None)
+    for key in ['additional_binds','additional_origins','game_origin','welcome']:settings.pop(key,None)
     # Migration preflight touches only the disposable restored copy, before any installed state exists.
     if not request.game_node:
         migrated=run([executable,'migrate-existing','--database',data/'node.sqlite','--node',request.node])

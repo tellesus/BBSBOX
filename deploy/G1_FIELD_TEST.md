@@ -8,10 +8,10 @@ Fill in the results sheet at the end as you go. A "No" with a one-line note is m
 
 Read these before starting, because they shape the steps below.
 
-1. **Phones have no built-in way to fetch the CA certificate.** The node serves HTTPS only, and the connection card (`connect.html`, `ca.pem`) is written to disk for "visitor media". Get `ca.pem` onto each phone some other way before the test (AirDrop, Nearby Share, a USB-C stick, or email while the phone is still online). Record which method you used.
+1. **Phones get the CA from a plain-HTTP welcome page.** Set `"welcome_port": 8080` in the network profile. The node then serves only the connection card and `ca.pem` over HTTP, and the firewall redirects port 80 to it on client interfaces, so a phone can open `http://192.168.50.1/` with no certificate warning. Compare the fingerprint on that page with the printed card before trusting it.
 2. **Network preparation only works on an inactive OS tree.** `configure_network.py` refuses the running root. On a physical machine, boot a Debian live USB, mount the installed disk and run it against that mount (step 4).
 3. **Phones with mobile data may send DNS over cellular.** On a Wi-Fi network with no internet, Android and iOS often keep mobile data as the default route, so the `home.arpa` name fails while the IP address works. Test both, then repeat with mobile data off.
-4. **iOS needs two steps to trust a CA:** install the profile, then turn on full trust under Settings > General > About > Certificate Trust Settings. The connection card does not say this yet. Some iOS 18 devices did not list private roots there at all ([Apple forum thread](https://developer.apple.com/forums/thread/764673)).
+4. **iOS needs two steps to trust a CA:** install the profile, then turn on full trust under Settings > General > About > Certificate Trust Settings. The connection card now says this. Some iOS 18 devices did not list private roots there at all ([Apple forum thread](https://developer.apple.com/forums/thread/764673)).
 5. **Android only installs CA certificates from Settings** (Security > Encryption & credentials > Install a certificate > CA certificate), not by tapping the downloaded file. Chrome on Android does trust user-installed CAs.
 
 ## Equipment
@@ -58,7 +58,7 @@ The second command reads the SysOp password from standard input. Record the node
 
 ### 4. Network preparation from a live USB
 
-Write a profile from [network.example.json](network.example.json): set `"hostname": "auto"` and replace `bbs-client` with the real interface name from step 2. Then boot a Debian live USB on the same machine:
+Write a profile from [network.example.json](network.example.json): set `"hostname": "auto"`, add `"welcome_port": 8080`, and replace `bbs-client` with the real interface name from step 2. Then boot a Debian live USB on the same machine:
 
 ```sh
 sudo mount /dev/<root-partition> /mnt/target
@@ -75,8 +75,8 @@ Use the settings table in [deploy/README.md](README.md#routerap-settings-for-the
 ### 6. Each phone
 
 1. Join the SSID. Note whether the phone warns about no internet and whether it stays connected.
-2. Get `ca.pem` onto the phone and compare its SHA-256 fingerprint with the printed card.
-3. Install and trust it (iOS: profile plus Certificate Trust Settings; Android: Settings > Install a certificate > CA certificate).
+2. Open `http://192.168.50.1/` and compare the fingerprint shown with the printed card.
+3. Tap the certificate link, then install and trust it by following the steps on that page.
 4. Open `https://192.168.50.1:8443/` and then `https://bbsbox-<id>.home.arpa:8443/`. Note any certificate warning.
 5. Repeat step 4 with mobile data off.
 6. Sign in with a member account the SysOp created at `/settings/accounts/`.
@@ -101,7 +101,8 @@ Power-cycle the node. Confirm both phones reconnect without a new certificate wa
 | Check | Android | iPhone | Notes |
 | --- | --- | --- | --- |
 | Joined SSID and stayed connected | | | |
-| CA copied to phone (method) | | | |
+| Welcome page loads at `http://192.168.50.1/` | | | |
+| `http://` name address loads | | | |
 | Fingerprint matched printed card | | | |
 | CA installed and trusted | | | |
 | IP address loads without warning | | | |

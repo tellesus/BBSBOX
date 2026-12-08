@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Local account creation for an authenticated SysOp.
-use super::{RequestOrigin, Sessions, check_origin, html, password, sysop_csrf, template, token};
+use super::{
+    RequestOrigin, Sessions, check_origin, html, password, sysop_csrf, template, text, token,
+};
 use axum::{
     Extension, Form, Router,
     extract::{State, rejection::FormRejection},
@@ -25,7 +27,7 @@ fn render(state: &Sessions, csrf: &str, status: StatusCode, message: &str) -> Re
         template(
             state,
             TEMPLATE,
-            &[("ACCOUNT_STATUS", message), ("CSRF", csrf)],
+            &[("ACCOUNT_STATUS", text(message)), ("CSRF", text(csrf))],
         ),
     )
 }

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Local event agenda, attendance and account-specific reminders.
 use super::{
-    Browse, Failure, GatheringId, RequestOrigin, Sessions, check_origin, error_response, escape,
-    event_id, event_key, event_list, events, form, form_access, login, open_reader, page, password,
-    problem, token,
+    Browse, Failure, GatheringId, RequestOrigin, Sessions, check_origin, error_response, event_id,
+    event_key, event_list, events, form, form_access, login, open_reader, page, password, problem,
+    token,
 };
 use axum::{
     Extension, Form, Router,
@@ -20,8 +20,8 @@ use bbsbox_storage::{
     disk::Class,
     writer::Priority,
 };
+use maud::{Markup, html as markup};
 use serde::Deserialize;
-use std::fmt::Write;
 use zeroize::Zeroizing;
 
 pub(super) fn routes() -> Router<Sessions> {
@@ -56,23 +56,24 @@ async fn calendar(
             ))
         })
         .await?;
-    let mut content = String::from(
-        "<p><a href=\"/events/\">All events</a> · <a href=\"/events/invitations/\">Your invitations</a></p>",
-    );
-    if !due.is_empty() {
-        content.push_str("<h2>Reminders due</h2><ul>");
-        for (id, title) in due {
-            let _ = write!(
-                content,
-                "<li><a href=\"/events/{id}/\">{}</a></li>",
-                escape(&title)
-            );
+    let content = markup! {
+        p {
+            a href="/events/" { "All events" }
+            " · "
+            a href="/events/invitations/" { "Your invitations" }
         }
-        content.push_str("</ul>");
-    }
-    content.push_str("<h2>Upcoming</h2>");
-    event_list(&mut content, &rows, "No upcoming events.");
-    Ok(page(&state, StatusCode::OK, "Calendar", &content))
+        @if !due.is_empty() {
+            h2 { "Reminders due" }
+            ul {
+                @for (id, title) in &due {
+                    li { a href={ "/events/" (id) "/" } { (title) } }
+                }
+            }
+        }
+        h2 { "Upcoming" }
+        (event_list(&rows, "No upcoming events."))
+    };
+    Ok(page(&state, StatusCode::OK, "Calendar", content))
 }
 
 pub(super) async fn render_attendance(
@@ -81,8 +82,7 @@ pub(super) async fn render_attendance(
     id: GatheringId,
     cancelled: bool,
     csrf: &str,
-    content: &mut String,
-) -> Result<(), StatusCode> {
+) -> Result<Markup, StatusCode> {
     let ([going, maybe, not_going], rsvp, reminder) = state
         .read(move |_, path| {
             let reader = open_reader(path)?;
@@ -94,65 +94,53 @@ pub(super) async fn render_attendance(
             ))
         })
         .await?;
-    let _ = write!(
-        content,
-        "<p>Last recorded responses: {going} going, {maybe} maybe, {not_going} not going.</p>"
-    );
-    if cancelled {
-        return Ok(());
-    }
-    let previous = rsvp
-        .map(|rsvp| event_key(rsvp.revision))
-        .unwrap_or_default();
-    let mut fields = format!(
-        "<input type=\"hidden\" name=\"previous\" value=\"{previous}\"><label>Your response <select name=\"value\" required><option value=\"\">Choose a response</option>"
-    );
-    for (key, label) in [
-        ("going", "Going"),
-        ("maybe", "Maybe"),
-        ("not-going", "Not going"),
-    ] {
-        let selected = if rsvp.is_some_and(|rsvp| rsvp.choice.key() == key) {
-            " selected"
-        } else {
-            ""
-        };
-        let _ = write!(fields, "<option value=\"{key}\"{selected}>{label}</option>");
-    }
-    fields.push_str("</select></label>");
-    form(
-        content,
-        &format!("/events/{id}/attendance/rsvp/"),
-        csrf,
-        "Save response",
-        &fields,
-    );
-    let mut fields = String::from("<label>Show in Calendar <select name=\"value\">");
-    for (minutes, label) in [
-        (0, "No reminder"),
-        (15, "15 minutes before"),
-        (60, "1 hour before"),
-        (1440, "1 day before"),
-    ] {
-        let selected = if reminder.unwrap_or(0) == minutes {
-            " selected"
-        } else {
-            ""
-        };
-        let _ = write!(
-            fields,
-            "<option value=\"{minutes}\"{selected}>{label}</option>"
-        );
-    }
-    fields.push_str("</select></label>");
-    form(
-        content,
-        &format!("/events/{id}/attendance/reminder/"),
-        csrf,
-        "Save reminder",
-        &fields,
-    );
-    Ok(())
+    let reminder = reminder.unwrap_or(0);
+    Ok(markup! {
+        p { "Last recorded responses: " (going) " going, " (maybe) " maybe, " (not_going) " not going." }
+        @if !cancelled {
+            (form(
+                &format!("/events/{id}/attendance/rsvp/"),
+                csrf,
+                "Save response",
+                markup! {
+                    input type="hidden" name="previous" value=(rsvp.map(|rsvp| event_key(rsvp.revision)).unwrap_or_default());
+                    label {
+                        "Your response "
+                        select name="value" required {
+                            option value="" { "Choose a response" }
+                            @for (key, label) in [
+                                ("going", "Going"),
+                                ("maybe", "Maybe"),
+                                ("not-going", "Not going"),
+                            ] {
+                                option value=(key) selected[rsvp.is_some_and(|rsvp| rsvp.choice.key() == key)] { (label) }
+                            }
+                        }
+                    }
+                },
+            ))
+            (form(
+                &format!("/events/{id}/attendance/reminder/"),
+                csrf,
+                "Save reminder",
+                markup! {
+                    label {
+                        "Show in Calendar "
+                        select name="value" {
+                            @for (minutes, label) in [
+                                (0, "No reminder"),
+                                (15, "15 minutes before"),
+                                (60, "1 hour before"),
+                                (1440, "1 day before"),
+                            ] {
+                                option value=(minutes) selected[reminder == minutes] { (label) }
+                            }
+                        }
+                    }
+                },
+            ))
+        }
+    })
 }
 
 #[derive(Deserialize)]

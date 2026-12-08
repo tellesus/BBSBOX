@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Private local mailbox and operator contact pages.
 use super::{
-    RequestOrigin, Sessions, check_origin, current_account, escape, event_id, event_key, form,
-    form_access, html, template, token,
+    RequestOrigin, Sessions, check_origin, current_account, event_id, event_key, form, form_access,
+    html, template, text, token, trusted,
 };
 use axum::{
     Extension, Form, Router,
@@ -13,8 +13,8 @@ use axum::{
 };
 use bbsbox_mail::{self as mail, Error, Message, ThreadId};
 use bbsbox_storage::{Command, disk::Class, writer::Priority};
+use maud::{Markup, html as markup};
 use serde::Deserialize;
-use std::fmt::Write;
 
 const TEMPLATE: &str = include_str!("../../../../../web/shell/compiled/mail.html");
 
@@ -39,13 +39,13 @@ pub(super) fn routes() -> Router<Sessions> {
         )
 }
 
-fn render(state: &Sessions, status: StatusCode, title: &str, content: &str) -> Response {
+fn render(state: &Sessions, status: StatusCode, title: &str, content: Markup) -> Response {
     html(
         status,
         template(
             state,
             TEMPLATE,
-            &[("MAIL_TITLE", &escape(title)), ("MAIL_CONTENT", content)],
+            &[("MAIL_TITLE", text(title)), ("MAIL_CONTENT", content)],
         ),
     )
 }
@@ -76,7 +76,10 @@ fn problem(state: &Sessions, status: StatusCode) -> Response {
         state,
         status,
         title,
-        &format!("<p>{detail}</p><p><a href=\"/mail/\">Mailbox</a></p>"),
+        markup! {
+            p { (detail) }
+            p { a href="/mail/" { "Mailbox" } }
+        },
     )
 }
 
@@ -130,44 +133,37 @@ async fn inbox(
         Ok(rows) => rows,
         Err(status) => return problem(&state, status),
     };
-    let mut content = String::from("<p><a href=\"/mail/contact/\">Contact a SysOp</a></p>");
-    if rows.is_empty() {
-        content.push_str("<p>No conversations to show.</p>");
-    } else {
-        content.push_str("<ul>");
-        for row in &rows {
-            let _ = write!(
-                content,
-                "<li><a href=\"/mail/{}/\">{}</a> · {}</li>",
-                row.id,
-                escape(&row.subject),
-                escape(&row.correspondent)
-            );
+    let content = markup! {
+        p { a href="/mail/contact/" { "Contact a SysOp" } }
+        @if rows.is_empty() {
+            p { "No conversations to show." }
+        } @else {
+            ul {
+                @for row in &rows {
+                    li { a href={ "/mail/" (row.id) "/" } { (row.subject) } " · " (row.correspondent) }
+                }
+            }
+            @if rows.len() == 50 {
+                @let last = rows.last().expect("full page");
+                p { a href={ "?time=" (last.last_activity) "&id=" (last.id) } { "Older conversations" } }
+            }
         }
-        content.push_str("</ul>");
-        if rows.len() == 50 {
-            let last = rows.last().expect("full page");
-            let _ = write!(
-                content,
-                "<p><a href=\"?time={}&amp;id={}\">Older conversations</a></p>",
-                last.last_activity, last.id
-            );
-        }
-    }
-    compose(
-        &mut content,
-        "/mail/",
-        &csrf,
-        "<label>Recipient username <input name=\"recipient\" maxlength=\"32\" required></label>",
-    );
-    render(&state, StatusCode::OK, "Mail", &content)
+        (compose(
+            "/mail/",
+            &csrf,
+            markup! { label { "Recipient username " input name="recipient" maxlength="32" required; } },
+        ))
+    };
+    render(&state, StatusCode::OK, "Mail", content)
 }
 
-fn compose(content: &mut String, action: &str, csrf: &str, recipient: &str) {
-    let fields = format!(
-        "{recipient}<label>Subject <input name=\"subject\" maxlength=\"120\" required></label><label>Message <textarea name=\"text\" rows=\"7\" required></textarea></label>"
-    );
-    form(content, action, csrf, "Send message", &fields);
+fn compose(action: &str, csrf: &str, recipient: Markup) -> Markup {
+    let fields = markup! {
+        (recipient)
+        label { "Subject " input name="subject" maxlength="120" required; }
+        label { "Message " textarea name="text" rows="7" required {} }
+    };
+    form(action, csrf, "Send message", fields)
 }
 
 async fn contact(State(state): State<Sessions>, headers: HeaderMap) -> Response {
@@ -183,19 +179,28 @@ async fn contact(State(state): State<Sessions>, headers: HeaderMap) -> Response 
         Ok(names) => names,
         Err(status) => return problem(&state, status),
     };
-    let mut content = String::from("<p><a href=\"/mail/\">Mailbox</a></p>");
-    if names.is_empty() {
-        content.push_str("<p>No local operator contacts are available.</p>");
-    } else {
-        let mut recipients = String::from("<label>SysOp <select name=\"recipient\">");
-        for name in names {
-            let name = escape(&name);
-            let _ = write!(recipients, "<option value=\"{name}\">{name}</option>");
+    let content = markup! {
+        p { a href="/mail/" { "Mailbox" } }
+        @if names.is_empty() {
+            p { "No local operator contacts are available." }
+        } @else {
+            (compose(
+                "/mail/contact/",
+                &csrf,
+                markup! {
+                    label {
+                        "SysOp "
+                        select name="recipient" {
+                            @for name in &names {
+                                option value=(name) { (name) }
+                            }
+                        }
+                    }
+                },
+            ))
         }
-        recipients.push_str("</select></label>");
-        compose(&mut content, "/mail/contact/", &csrf, &recipients);
-    }
-    render(&state, StatusCode::OK, "Contact a SysOp", &content)
+    };
+    render(&state, StatusCode::OK, "Contact a SysOp", content)
 }
 
 async fn conversation(
@@ -233,7 +238,7 @@ async fn conversation(
         let messages = messages
             .into_iter()
             .map(|message| {
-                let rendered = bbsbox_discussions::render_markdown(&message.text);
+                let rendered = trusted(bbsbox_discussions::render_markdown(&message.text));
                 (message, rendered)
             })
             .collect::<Vec<_>>();
@@ -244,54 +249,38 @@ async fn conversation(
         Ok(result) => result,
         Err(status) => return problem(&state, status),
     };
-    let mut content = format!(
-        "<p><a href=\"/mail/\">Mailbox</a> · {}</p>",
-        escape(&conversation.correspondent)
-    );
-    if focus.is_some() || cursor.is_some() {
-        let _ = write!(
-            content,
-            "<p><a href=\"/mail/{thread}/\">Start of conversation</a></p>"
-        );
-    }
-    for (message, rendered) in &messages {
-        let id = event_key(message.id);
-        let _ = write!(
-            content,
-            "<article id=\"message-{id}\"><h2>{}</h2>",
-            escape(&message.sender)
-        );
-        if let Some(parent) = message.parent {
-            let parent = event_key(parent);
-            let _ = write!(
-                content,
-                "<p><a href=\"?focus={parent}#message-{parent}\">Previous message</a></p>"
-            );
+    let content = markup! {
+        p { a href="/mail/" { "Mailbox" } " · " (conversation.correspondent) }
+        @if focus.is_some() || cursor.is_some() {
+            p { a href={ "/mail/" (thread) "/" } { "Start of conversation" } }
         }
-        let _ = write!(content, "{rendered}</article>");
-    }
-    if let Some((last, _)) = messages.last() {
-        if messages.len() == 30 {
-            let _ = write!(
-                content,
-                "<p><a href=\"?time={}&amp;id={}\">More messages</a></p>",
-                last.authored_at,
-                event_key(last.id)
-            );
+        @for (message, rendered) in &messages {
+            @let id = event_key(message.id);
+            article id={ "message-" (id) } {
+                h2 { (message.sender) }
+                @if let Some(parent) = message.parent {
+                    @let parent = event_key(parent);
+                    p { a href={ "?focus=" (parent) "#message-" (parent) } { "Previous message" } }
+                }
+                (rendered)
+            }
         }
-        let fields = format!(
-            "<input type=\"hidden\" name=\"parent\" value=\"{}\"><label>Reply <textarea name=\"text\" rows=\"6\" required></textarea></label>",
-            event_key(last.id)
-        );
-        form(
-            &mut content,
-            &format!("/mail/{thread}/reply/"),
-            &csrf,
-            "Send reply",
-            &fields,
-        );
-    }
-    render(&state, StatusCode::OK, &conversation.subject, &content)
+        @if let Some((last, _)) = messages.last() {
+            @if messages.len() == 30 {
+                p { a href={ "?time=" (last.authored_at) "&id=" (event_key(last.id)) } { "More messages" } }
+            }
+            (form(
+                &format!("/mail/{thread}/reply/"),
+                &csrf,
+                "Send reply",
+                markup! {
+                    input type="hidden" name="parent" value=(event_key(last.id));
+                    label { "Reply " textarea name="text" rows="6" required {} }
+                },
+            ))
+        }
+    };
+    render(&state, StatusCode::OK, &conversation.subject, content)
 }
 
 #[derive(Deserialize)]

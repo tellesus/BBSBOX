@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! SysOp editor for the local landing page and menu order.
 use super::{
-    RequestOrigin, Sessions, check_origin, escape, html, password, sysop_csrf, template, token,
+    RequestOrigin, Sessions, check_origin, html, password, sysop_csrf, template, text, token,
 };
 use axum::{
     Extension, Form, Router,
@@ -16,8 +16,8 @@ use bbsbox_settings::{
     site::{MENUS, Site},
 };
 use bbsbox_storage::disk::Class;
+use maud::{Markup, html as markup};
 use serde::Deserialize;
-use std::fmt::Write;
 use zeroize::Zeroizing;
 
 const TEMPLATE: &str = include_str!("../../../../../web/shell/compiled/site.html");
@@ -34,52 +34,38 @@ fn current(state: &Sessions) -> Site {
         .clone()
 }
 
-pub(super) fn welcome(state: &Sessions) -> String {
+pub(super) fn welcome(state: &Sessions) -> Markup {
     let site = current(state);
-    let mut content = String::new();
-    if !site.welcome.is_empty() {
-        let _ = write!(
-            content,
-            "<p class=\"welcome\">{}</p>",
-            escape(&site.welcome)
-        );
+    markup! {
+        @if !site.welcome.is_empty() {
+            p class="welcome" { (site.welcome) }
+        }
+        @if !site.artwork.is_empty() {
+            pre class="welcome-art" aria-hidden="true" { "\n" (site.artwork) }
+        }
     }
-    if !site.artwork.is_empty() {
-        let _ = write!(
-            content,
-            "<pre class=\"welcome-art\" aria-hidden=\"true\">\n{}</pre>",
-            escape(&site.artwork)
-        );
-    }
-    content
 }
 
 fn render(state: &Sessions, csrf: &str, status: StatusCode, message: &str) -> Response {
     let site = current(state);
-    let mut options = String::new();
-    for (value, label) in MENUS {
-        let selected = if site.menu() == value {
-            " selected"
-        } else {
-            ""
-        };
-        let _ = write!(
-            options,
-            "<option value=\"{value}\"{selected}>{label}</option>"
-        );
-    }
+    let menu = site.menu();
+    let options = markup! {
+        @for (value, label) in MENUS {
+            option value=(value) selected[menu == value] { (label) }
+        }
+    };
     html(
         status,
         template(
             state,
             TEMPLATE,
             &[
-                ("SITE_STATUS", message),
-                ("SITE_REVISION", &site.revision.to_string()),
-                ("CSRF", csrf),
-                ("MESSAGE", &format!("\n{}", escape(&site.welcome))),
-                ("ART", &format!("\n{}", escape(&site.artwork))),
-                ("MENU_OPTIONS", &options),
+                ("SITE_STATUS", text(message)),
+                ("SITE_REVISION", text(&site.revision.to_string())),
+                ("CSRF", text(csrf)),
+                ("MESSAGE", markup! { "\n" (site.welcome) }),
+                ("ART", markup! { "\n" (site.artwork) }),
+                ("MENU_OPTIONS", options),
             ],
         ),
     )

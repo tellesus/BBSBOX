@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Bounded multipart uploads, authorized attachment downloads and local removal.
 use super::{
-    Error, RequestOrigin, Sessions, check_origin, escape, files, form_access, login, open_reader,
-    password, problem, request_id, status, token,
+    Error, RequestOrigin, Sessions, check_origin, files, form_access, login, open_reader, password,
+    problem, request_id, status, token,
 };
 use crate::session::pages::command_nonce;
 use axum::{
@@ -24,6 +24,7 @@ use bbsbox_storage::{
     disk::{Budget, Class, FilesystemSpace, SpaceProbe},
     writer::Priority,
 };
+use maud::{Markup, html as markup};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use std::{fmt::Write, io::SeekFrom, path::PathBuf, time::Duration};
@@ -46,13 +47,18 @@ pub(super) fn routes() -> Router<Sessions> {
         .route("/files/remove/{id}/", post(remove))
 }
 
-pub(super) fn upload_form(content: &mut String, area: &str, csrf: &str) {
+pub(super) fn upload_form(area: &str, csrf: &str) -> Markup {
     let request = command_nonce();
-    let _ = write!(
-        content,
-        "<h2>Upload a file</h2><form action=\"/files/areas/{area}/upload/\" method=\"post\" enctype=\"multipart/form-data\"><input type=\"hidden\" name=\"csrf\" value=\"{csrf}\"><input type=\"hidden\" name=\"request\" value=\"{request}\"><label>File <input type=\"file\" name=\"file\" required></label><p>Up to {} MiB per file.</p><button type=\"submit\">Upload</button></form>",
-        MAX_FILE_BYTES / (1024 * 1024)
-    );
+    markup! {
+        h2 { "Upload a file" }
+        form action={ "/files/areas/" (area) "/upload/" } method="post" enctype="multipart/form-data" {
+            input type="hidden" name="csrf" value=(csrf);
+            input type="hidden" name="request" value=(request);
+            label { "File " input type="file" name="file" required; }
+            p { "Up to " (MAX_FILE_BYTES / (1024 * 1024)) " MiB per file." }
+            button type="submit" { "Upload" }
+        }
+    }
 }
 
 async fn small_field(
@@ -413,7 +419,8 @@ async fn remove(
                 .ok()
                 .filter(|slug| files::valid_slug(slug))
                 .ok_or(StatusCode::INTERNAL_SERVER_ERROR)?;
-            Ok(Redirect::to(&format!("/files/areas/{}/", escape(slug))).into_response())
+            // `valid_slug` admits only [a-z0-9-], so the path needs no further encoding.
+            Ok(Redirect::to(&format!("/files/areas/{slug}/")).into_response())
         }
         Err(error) => Ok(problem(&state, status(error))),
     }

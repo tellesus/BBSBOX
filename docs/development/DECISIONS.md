@@ -31,7 +31,7 @@ This is partial evidence for the selected architecture, not a gate pass or suppo
 
 OpenMLS 0.9.2 with RustCrypto/basic-credential/traits 0.6.0 passes eight three-client fixtures. Raw membership permits non-owner commits and incompatible branches; C05 therefore requires separately authenticated owner approval before merge. Retention of 32 past epochs admits delayed work after 32 updates, not indefinitely. Old backup restoration loses later replay knowledge; the tested recovery guard remains receive-only until new owner-authorized membership state. A new group commit alone cannot establish that an old restored sender state is fresh. These are inputs to M13, not a shipped encrypted-forum claim.
 
-Phone tests are deliberately scheduled at G1 public alpha/G2 private-client release. Local native/CI work continues while those checks remain pending. The [experiment record](../../spikes/m00/mls/README.md) describes exact fixtures and remaining authority/client integration.
+Phone tests are deliberately scheduled at G1 public alpha/G2 private-client release. Local native/CI work continues while those checks remain pending. The [experiment record](../../client/mls/README.md) describes exact fixtures and remaining authority/client integration.
 
 ## Acceptance record template
 

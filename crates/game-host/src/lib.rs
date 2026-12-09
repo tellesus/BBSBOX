@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
 pub mod ipc;
+pub mod passport;
 pub mod protocol;
 pub mod sessions;
 pub mod worker;
@@ -13,7 +14,11 @@ const MAX_MANIFEST: usize = 8 * 1024;
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Mode {
+    /// Two seats that alternate turns.
     TurnBasedPair,
+    /// Door-game style: every local account keeps a character and plays on its own schedule,
+    /// sharing a world, news and leaderboard with the rest of the node.
+    PersistentWorld,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -95,6 +100,12 @@ impl Manifest {
     }
     pub fn launch_entry(&self) -> &str {
         &self.launch_entry
+    }
+    pub fn passport_schemas(&self) -> &[u32] {
+        &self.passport_schemas
+    }
+    pub fn mode(&self) -> &Mode {
+        &self.mode
     }
     pub fn profile_components(&self) -> &[Component] {
         &self.profile_components

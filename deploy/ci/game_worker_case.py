@@ -24,12 +24,12 @@ def connect():
 
 def request(connection, incoming, number, op, **arguments):
     identifier = [number] * 16
-    data = json.dumps(dict(version=1, id=identifier, operation=dict(op=op, **arguments))).encode()
+    data = json.dumps(dict(version=2, id=identifier, operation=dict(op=op, **arguments))).encode()
     connection.sendall(struct.pack('!I', len(data)) + data)
     size, = struct.unpack('!I', incoming.read(4))
     assert 0 < size <= 65536
     reply = json.loads(incoming.read(size))
-    assert reply['id'] == identifier and reply['version'] == 1
+    assert reply['id'] == identifier and reply['version'] == 2
     return reply['result']
 
 
@@ -39,9 +39,9 @@ def play():
             return request(connection, incoming, number, op, **arguments)
 
         assert call(1, 'describe')['manifest']['game_id'] == 'dungeon-demo'
-        assert call(2, 'join', player=[1]*16)['state']['seat'] == 0
-        assert call(3, 'join', player=[2]*16)['state']['seat'] == 1
-        assert call(4, 'act', player=[1]*16, command=[9]*16, action='explore')['state']['chamber'] == 1
+        assert call(2, 'join', player=[1]*16)['state']['you']['level'] == 1
+        assert call(3, 'join', player=[2]*16)['state']['delvers'] == 2
+        assert call(4, 'act', player=[1]*16, command=[9]*16, action=dict(verb='descend'))['state']['you']['depth'] == 1
         assert call(5, 'pause', fence=[8]*16) == {'result':'refused', 'reason':'unsupported'}
         print('ready', flush=True)
         sys.stdin.read()
@@ -61,8 +61,8 @@ def denied():
 
 def play_more():
     with connect() as connection, connection.makefile('rb') as incoming:
-        result = request(connection,incoming,1,'act',player=[2]*16,command=[10]*16,action='explore')
-        assert result['state']['chamber']==2
+        result = request(connection,incoming,1,'act',player=[2]*16,command=[10]*16,action=dict(verb='descend'))
+        assert result['state']['you']['depth']==1
 
 
 def probe():

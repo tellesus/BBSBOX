@@ -273,14 +273,17 @@ dependencies = [
 
 [[package]]
 name = "bbsbox-demo-worker"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "bbsbox-game-host",
  "bbsbox-maintenance",
  "hex",
+ "rand_core",
  "rusqlite",
  "rustix",
+ "serde",
  "serde_json",
+ "sha2 0.10.9",
  "tempfile",
 ]
 
@@ -353,6 +356,7 @@ dependencies = [
  "bbsbox-identity",
  "bbsbox-maintenance",
  "bbsbox-storage",
+ "ed25519-dalek",
  "hex",
  "rand_core",
  "rusqlite",

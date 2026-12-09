@@ -3,22 +3,91 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Dungeon demo</title>
+  <title>Deepwell</title>
   <link rel="stylesheet" href="/game.css">
   <script src="/game.js" defer></script>
 </head>
 <body>
   <main>
-    <h1>Dungeon demo</h1>
-    <p>Two players take turns exploring or resting. Reach the third chamber together.</p>
-    <p id="state" aria-live="polite"></p>
-    <div class="actions">
-      <button id="explore" disabled>Explore</button>
-      <button id="rest" disabled>Rest</button>
-      <button id="retry" hidden>Retry move</button>
-    </div>
-    <p id="notice" role="status"></p>
-    <section id="memberships" hidden>
+    <header class="title">
+      <pre class="logo" aria-hidden="true">████  █████ █████ ████  █   █ █████ █     █
+█   █ █     █     █   █ █   █ █     █     █
+█   █ ████  ████  ████  █ █ █ ████  █     █
+█   █ █     █     █     ██ ██ █     █     █
+████  █████ █████ █     █   █ █████ █████ █████</pre>
+      <h1>Deepwell</h1>
+      <p class="tagline">A door game for this BBS. Delve the old well under town, one lantern of oil a day.</p>
+    </header>
+
+    <p id="notice" class="notice" role="status"></p>
+
+    <section class="panel" id="sheet" hidden aria-label="Your delver">
+      <h2 id="who"></h2>
+      <dl class="stats">
+        <dt>Health</dt><dd id="hp"></dd>
+        <dt>Oil</dt><dd id="oil"></dd>
+        <dt>Experience</dt><dd id="xp"></dd>
+        <dt>Gold</dt><dd id="gold"></dd>
+        <dt>Gear</dt><dd id="gear"></dd>
+        <dt>Tonics</dt><dd id="tonics"></dd>
+        <dt>Where</dt><dd id="where"></dd>
+      </dl>
+      <p id="origins" class="dim" hidden></p>
+    </section>
+
+    <section class="panel fight" id="foe" hidden aria-label="Fight">
+      <h2 id="foe-name"></h2>
+      <p id="foe-hp"></p>
+    </section>
+
+    <section class="panel log" aria-label="What happened">
+      <ol id="log" aria-live="polite"></ol>
+    </section>
+
+    <section class="panel" aria-label="Actions">
+      <div class="menu" id="menu"></div>
+      <form id="descend-form" class="inline" hidden>
+        <label for="depth">Descend to depth</label>
+        <select id="depth"></select>
+        <button type="submit"><span class="key">D</span>escend</button>
+      </form>
+      <form id="name-form" class="inline" hidden>
+        <label for="name">New name</label>
+        <input id="name" maxlength="16" minlength="2" autocomplete="off" required>
+        <button type="submit">Rename</button>
+      </form>
+      <button id="retry" hidden>Retry last move</button>
+      <p class="dim keys">Keys work too: the highlighted letter on each button.</p>
+    </section>
+
+    <section class="panel" aria-labelledby="bell-title">
+      <h2 id="bell-title">The Drowned Bell</h2>
+      <p id="bell"></p>
+      <p class="dim">Everyone on this node fights the same Bell at depth 10. When it falls, every delver who struck it earns a bell mark.</p>
+    </section>
+
+    <section class="panel" aria-labelledby="news-title">
+      <h2 id="news-title">Town crier</h2>
+      <ul id="news" class="news"></ul>
+    </section>
+
+    <section class="panel" aria-labelledby="board-title">
+      <h2 id="board-title">Hall of delvers</h2>
+      <div class="table">
+        <table>
+          <thead><tr><th scope="col">#</th><th scope="col">Name</th><th scope="col">Lvl</th><th scope="col">Deepest</th><th scope="col">Kills</th><th scope="col">Bells</th></tr></thead>
+          <tbody id="board"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="passport-title">
+      <h2 id="passport-title">Game Passport</h2>
+      <p>Visiting another BBSBOX node? Write a passport in town and take the file with you. That node's SysOp can import it as a copy of your delver. Your delver here stays and keeps playing.</p>
+      <button id="passport" disabled><span class="key">W</span>rite passport</button>
+    </section>
+
+    <section class="panel" id="memberships" hidden>
       <h2>Your local groups</h2>
       <ul id="groups"></ul>
       <button id="more-groups" hidden>More groups</button>

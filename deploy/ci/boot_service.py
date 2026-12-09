@@ -103,8 +103,8 @@ def game_backup(pid, root, node):
     assert opened['inventory_sha256']==saved['inventory_sha256'] and opened['state']=='recovery-required'
     save = root/restored.lstrip('/')/'games/dungeon-demo/state.sqlite'
     with closing(sqlite3.connect(save.as_uri()+'?mode=ro',uri=True)) as database:
-        assert database.execute('SELECT chamber FROM dungeon').fetchone()==(1,)
-        assert database.execute('SELECT count(*) FROM players').fetchone()==(2,)
+        assert database.execute('SELECT deeds FROM world').fetchone()==(1,)
+        assert database.execute('SELECT count(*) FROM characters').fetchone()==(2,)
         assert database.execute('SELECT count(*) FROM receipts').fetchone()==(1,)
     return dict(complete_checkpoint=True, saved_turn_restored=True, recovery_fence_retained=True)
 

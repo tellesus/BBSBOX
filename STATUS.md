@@ -32,11 +32,11 @@ Rewrite this file when work lands; don't append. History is in git and PRs, and 
 | M12 Maintenance | Done in CI | Signed install/update/rollback, recovery, scheduled backup | G1 physical |
 | M13 Encrypted forums | Paused at checkpoint | Slice A admission passes; Windows client persistence and signed install pass | Pinned TLS and pairing, real MLS, slices B–E |
 | M14 Complaints | Not started | | |
-| M15 Peer exchange | In progress | Public A–B: pinned peers, per-peer subscriptions, signed replay-safe sessions, resumable inventory/want exchange, mixed versions; 8 tests with an in-process transport | HTTPS adapter on the running node; slice C after M13/M14 |
+| M15 Peer exchange | In progress | Public A–B: pinned peers, per-peer subscriptions, signed replay-safe sessions, resumable inventory/want exchange, mixed versions. Live HTTPS exchange between running nodes (`POST /api/v1/sync`, scheduled dialing from `peers` in node.json); [`tools/peer_demo.py`](tools/peer_demo.py) passes with two real processes | Shared-board web pages; first exchange between two physical machines; slice C after M13/M14 |
 | M16 Pigeons | In progress | Public A–B: signed lump files, truncated/damaged copies resume, stamp reuse refused, signed receipts, `bbsbox-pigeon inspect`; 4 tests plus a two-node operator round trip | Shared-board web pages; credit (C) and multi-hop (E) |
 | M17–M19 | Not started | | |
 | O01–O12 | Not started | Approved, after the pilot | |
 
 ## Next step
 
-Milestone 1: pick the reused computer, router and two phones; install the signed release and follow the [G1 field-test runbook](deploy/G1_FIELD_TEST.md); record what happens here. In parallel: the M15 HTTPS peer adapter on the running node and the shared-board web pages.
+Milestone 1: pick the reused computer, router and two phones; install the signed release and follow the [G1 field-test runbook](deploy/G1_FIELD_TEST.md); record what happens here. In parallel: the shared-board web pages, so people can read and post to boards that now sync live between running nodes.

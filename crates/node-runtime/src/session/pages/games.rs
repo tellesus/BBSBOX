@@ -33,11 +33,11 @@ async fn list(State(state): State<Sessions>, headers: HeaderMap) -> Response {
         return Redirect::to("/login/").into_response();
     };
     let content = markup! {
-        h2 { "Dungeon demo" }
-        p { "Two local players take turns exploring." }
+        h2 { "Deepwell" }
+        p { "Delve the old well under town. Every neighbor keeps their own delver, one lantern of oil a day. Fight alone, or wear down the Drowned Bell together." }
         form method="post" action="/games/" {
             input type="hidden" name="csrf" value=(csrf.as_str());
-            button type="submit" { "Open game" }
+            button type="submit" { "Enter Deepwell" }
         }
     };
     html(

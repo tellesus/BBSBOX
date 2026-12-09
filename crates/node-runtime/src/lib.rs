@@ -27,6 +27,7 @@ pub mod cli;
 pub mod federation;
 mod games;
 pub mod operator;
+mod passports;
 pub mod release_operator;
 mod session;
 pub mod welcome;
@@ -295,12 +296,13 @@ impl Runtime {
             version: env!("CARGO_PKG_VERSION"),
             status: "ready",
         };
+        let signer = Arc::new(signer);
         let game = if let Some(origin) = config.game_origin.clone() {
             let database = config.database.clone();
-            let node = signer.id();
+            let signer = signer.clone();
             Some(Arc::new(
                 tokio::task::spawn_blocking(move || {
-                    games::Service::start(origin, database, node, game_backend)
+                    games::Service::start(origin, database, signer, game_backend)
                 })
                 .await??,
             ))
@@ -309,7 +311,7 @@ impl Runtime {
         };
         Ok(Self {
             writer,
-            signer: Arc::new(signer),
+            signer,
             info,
             game,
         })

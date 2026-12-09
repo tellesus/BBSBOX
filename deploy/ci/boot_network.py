@@ -103,7 +103,7 @@ def exercise(root, output, expect_saved_game=False):
                         status,body,headers,leaf = request(root,game_host,address,'/')
                         assert leaf==fetch(root,installed['hostname'],address,True)[1]
                         if game_enabled:
-                            assert status==200 and b'Dungeon demo' in body and 'Set-Cookie' not in headers
+                            assert status==200 and b'Deepwell' in body and 'Set-Cookie' not in headers
                             assert request(root,game_host,address,'/account/')[0]==404
                             assert request(root,game_host,address,'/','__Host-bbsbox_session=fixture')[0]==403
                         else:
@@ -113,7 +113,7 @@ def exercise(root, output, expect_saved_game=False):
                     assert service.enter(pid,root,['/usr/bin/systemctl','is-active',unit]).stdout.strip()==b'active'
                 service.service_identity(pid,root,'bbsbox-dns','dnsmasq','bbsbox-dns.service')
                 if expect_saved_game:
-                    check = "import sqlite3; c=sqlite3.connect('file:/var/lib/bbsbox-game/state.sqlite?mode=ro',uri=True); assert c.execute('SELECT chamber FROM dungeon').fetchone()==(1,); assert c.execute('SELECT count(*) FROM receipts').fetchone()==(1,)"
+                    check = "import sqlite3; c=sqlite3.connect('file:/var/lib/bbsbox-game/state.sqlite?mode=ro',uri=True); assert c.execute('SELECT deeds FROM world').fetchone()==(1,); assert c.execute('SELECT count(*) FROM receipts').fetchone()==(1,)"
                     service.enter(pid,root,['/usr/sbin/runuser','-u','bbsbox-game','--','/usr/bin/python3','-c',check])
                 for family in ['-4','-6']:
                     routes=json.loads(service.enter(pid,root,['/usr/sbin/ip',family,'-j','route','show','table','all']).stdout)

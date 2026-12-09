@@ -116,7 +116,7 @@ def fixture(binary, directory):
                 assert "form-action 'self' " + game in response.headers['Content-Security-Policy']
             with self.request(core, '/games/', dict(csrf=self.csrf('/games/'))) as response:
                 assert response.geturl().startswith(game+'/#ticket=')
-                assert b'Dungeon demo' in response.read()
+                assert b'Deepwell' in response.read()
                 assert response.headers['Cache-Control'] == 'no-store'
                 assert 'Set-Cookie' not in response.headers
                 return urllib.parse.parse_qs(urllib.parse.urlsplit(response.geturl()).fragment)['ticket'][0]
@@ -175,31 +175,32 @@ def fixture(binary, directory):
             first = one.exchange(ticket)
             refused(401, lambda: one.request(game, '/game/v1/exchange', dict(ticket=ticket)))
             second = two.exchange(two.launch())
-            assert first['state']['seat'] == 0 and second['state']['seat'] == 1
-            assert first['state']['chamber'] == attempt
+            assert first['state']['you']['level'] == 1 and second['state']['delvers'] >= 2
+            assert first['state']['you']['depth'] == attempt
             for client, grant, expected in ((one, first, ['Game cohort']), (two, second, [])):
                 with client.request(game, '/game/v1/groups', headers={'Authorization': 'Bearer '+grant['session']}) as response:
                     assert [group['name'] for group in json.load(response)['memberships']] == expected
             if attempt == 0:
                 with third.request(core, '/directory/operator/') as response:
-                    assert b'Dungeon demo' not in response.read()
+                    assert b'level 1 delver' not in response.read()
                 with one.request(core, '/account/profile/') as response:
                     html = response.read().decode()
                 proof = {key: re.search(r'name="'+key+r'" value="([0-9a-f]+)"', html).group(1) for key in ('csrf','revision')}
                 with one.request(core, '/account/profile/', dict(proof, public='on', show_games='on', bio='', message='', email='', phone='', contact='')) as response:
-                    assert b'Explorer 1' in response.read()
+                    assert b'level 1 delver' in response.read()
                 with third.request(core, '/directory/operator/') as response:
-                    assert b'Explorer 1' in response.read()
-            refused(409, lambda: third.request(game, '/game/v1/exchange', dict(ticket=third.launch())))
+                    assert b'level 1 delver' in response.read()
+            # Deepwell is a shared world: every local account gets its own delver.
+            assert third.exchange(third.launch())['state']['delvers'] == 3
             with third.request(core, '/discussions/') as response:
                 assert b'Discussions' in response.read()
             client, session = (one, first) if attempt == 0 else (two, second)
             proof = {'Authorization': 'Bearer '+session['session']}
-            move = dict(command=f'{attempt+1:032x}', action='explore')
+            move = dict(command=f'{attempt+1:032x}', action='descend')
             for _ in range(2):
                 with client.request(game, '/game/v1/play', move, proof) as response:
                     state = json.load(response)
-                    assert state['chamber'] == attempt+1
+                    assert state['you']['depth'] == 1 and state['you']['place'] == 'well'
             refused(401, lambda: Client().request(game, '/game/v1/state'))
             if attempt == 1:
                 stale_ticket = one.launch()
@@ -210,10 +211,10 @@ def fixture(binary, directory):
                     assert response.status == 204
                 refused(401, lambda: one.request(game, '/game/v1/state', headers=stale))
                 refused(401, lambda: one.request(game, '/game/v1/groups', headers=stale))
-                refused(401, lambda: one.request(game, '/game/v1/play', dict(command='ab'*16, action='explore'), stale))
+                refused(401, lambda: one.request(game, '/game/v1/play', dict(command='ab'*16, action='descend'), stale))
                 one.login('operator')
                 refused(401, lambda: one.request(game, '/game/v1/exchange', dict(ticket=stale_ticket)))
-                assert one.exchange(one.launch())['state']['chamber'] == 2
+                assert one.exchange(one.launch())['state']['you']['depth'] == 1
         finally:
             if process.poll() is None:
                 process.terminate()
@@ -250,8 +251,8 @@ def fixture(binary, directory):
     game_db = restored/'games'/'dungeon-demo'/'state.sqlite'
     db = sqlite3.connect(game_db.as_uri()+'?mode=ro', uri=True)
     try:
-        assert db.execute('SELECT chamber FROM dungeon').fetchone() == (2,)
-        assert db.execute('SELECT count(*) FROM players').fetchone() == (2,)
+        assert db.execute('SELECT deeds FROM world').fetchone() == (2,)
+        assert db.execute('SELECT count(*) FROM characters').fetchone() == (3,)
         assert db.execute('SELECT count(*) FROM receipts').fetchone() == (2,)
     finally:
         db.close()
@@ -290,7 +291,7 @@ def main():
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='bbsbox-games-') as state:
         fixture(args.binary.resolve(), Path(state).resolve())
-    print('PASS: separate HTTPS game host, two players, restart and encrypted game-node recovery')
+    print('PASS: separate HTTPS game host, three delvers, restart and encrypted game-node recovery')
 
 
 if __name__ == '__main__':

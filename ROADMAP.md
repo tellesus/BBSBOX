@@ -22,7 +22,7 @@ Rules, kept short on purpose:
 
 ## Where we are
 
-The local node software for M01–M12 is built and passes CI: offline Debian appliance, storage, identity, signed events, boards and mail, directory, feeds and events, clans, files, the game host, updates and backup. The Windows trusted client reached a signed checkpoint under M13. Nothing has run yet on a physical appliance, a real router or a phone, and no two nodes have exchanged anything. The plan below goes after that gap first.
+The local node software for M01–M12 is built and passes CI: offline Debian appliance, storage, identity, signed events, boards and mail, directory, feeds and events, clans, files, the game host, updates and backup. The Windows trusted client reached a signed checkpoint under M13. Nothing has run yet on a physical appliance, a real router or a phone. Two running nodes now exchange shared-board posts over HTTPS on one machine; no exchange has crossed two physical machines yet. The plan below goes after that gap first.
 
 ## Milestones
 

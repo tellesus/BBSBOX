@@ -29,6 +29,27 @@ The SysOp account page links to palette preview and reset, site settings and acc
 
 `POST /api/v1/session` accepts the username and password in JSON. It sets the host-only session and CSRF cookies after commit. `GET` reads the current account. `PATCH` records activity and `DELETE` revokes the session. Both require the value of `__Host-bbsbox_csrf` in `X-BBSBOX-CSRF`. All three mutations require an `Origin` that exactly matches the addressed HTTPS origin. Node aliases share cooldown and boot state. Restart expires existing sessions.
 
+## Live peer exchange (M15)
+
+A running node answers signed exchange requests at `POST /api/v1/sync` (CBOR) and dials the peers listed under `peers` in its configuration. HTTPS only carries the bytes: each request and answer is signed by a pinned node key, so an unpinned or disabled caller gets `403` before any database work. The exchange takes short turns on the single writer behind people's requests and never holds it across a network call, so both nodes keep serving while they dial each other.
+
+Set it up while both nodes are stopped, then add the link and start them:
+
+1. On each node, `bbsbox-node sync-identity --config node.json` prints its node id, public key and fingerprint. Operators compare fingerprints out of band.
+2. Pin the other node: `sync-peer-add <public-key> <fingerprint> <label>`.
+3. Create a board on one node with `shared-board-create`; on both nodes, `sync-subscribe <other-node-id> <resource>`.
+4. Add the other node to `peers`:
+
+```json
+"peers": [{"node": "<other node id>", "url": "https://192.168.1.20:8443", "ca": "/etc/bbsbox/peers/laundromat-ca.pem", "interval_seconds": 300}]
+```
+
+`url` must be one of the peer's configured origins on a loopback, private-LAN or `.home.arpa` address. `ca` is the PEM authority that peer's TLS certificate chains to; it is read at startup and a bad file stops the node before it serves. `interval_seconds` defaults to 300 (5 to 86400). A failed exchange retries within 30 seconds and resumes where it stopped. The node prints a `Peer …` line for the first success, whenever posts move and when the failure reason changes; `sync-peers` shows each peer's last contact.
+
+`shared-board-post <username> <resource> <title> <text>` and `shared-board-posts <resource>` post to and read a shared board from the command line until the board web pages land.
+
+[`tools/peer_demo.py`](../../tools/peer_demo.py) builds two disposable nodes on loopback, pins them, posts on each and checks that both copies match after live HTTPS exchange. It never touches an existing node. `--keep` leaves both running.
+
 ## Local verification
 
 Use the installed project tools described in [M00](../../spikes/m00/README.md); Windows builds require its local LLVM runtime libraries on PATH. From the repository root:

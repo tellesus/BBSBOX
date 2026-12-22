@@ -26,6 +26,8 @@ pub const USAGE: &str = "Usage: bbsbox-node <command> --config <node.json> [argu
   sync-subscribe <node-hex> <resource> | sync-unsubscribe <node-hex> <resource>
   shared-boards                                    selected shared boards on this node
   shared-board-create <sysop-username> <slug> <title>
+  shared-board-post <username> <resource> <title> <text>   start a thread on a shared board
+  shared-board-posts <resource>                    threads and replies on a shared board
   lump-export <node-hex> <output-file>             write a Pigeon lump for a peer
   lump-import <lump-file> <receipt-output-file>    import a lump and write its signed receipt
   lump-receipt-apply <receipt-file>                apply a receipt carried back by a courier";
@@ -71,9 +73,10 @@ pub fn command(arguments: &[OsString], registry: Vec<Migration>) -> Result<serde
     let rest = args[3..].to_vec();
     let arity = match command.as_str() {
         "sync-identity" | "sync-peers" | "shared-boards" => 0,
-        "sync-peer-enable" | "sync-peer-disable" | "lump-receipt-apply" => 1,
+        "sync-peer-enable" | "sync-peer-disable" | "lump-receipt-apply" | "shared-board-posts" => 1,
         "sync-subscribe" | "sync-unsubscribe" | "lump-export" | "lump-import" => 2,
         "sync-peer-add" | "shared-board-create" => 3,
+        "shared-board-post" => 4,
         _ => return Err(USAGE.into()),
     };
     if rest.len() != arity {
@@ -122,13 +125,21 @@ fn run(
     input: Option<Vec<u8>>,
     output: Option<PathBuf>,
 ) -> Result<serde_json::Value> {
+    crate::peering::with_feeds(signer, |feeds| {
+        run_with(database, signer, feeds, command, rest, input, output)
+    })
+}
+
+fn run_with(
+    database: &mut Database,
+    signer: &NodeSigner,
+    feeds: &[Feed<'_>],
+    command: &str,
+    rest: &[String],
+    input: Option<Vec<u8>>,
+    output: Option<PathBuf>,
+) -> Result<serde_json::Value> {
     let boards = SharedBoards::new(signer);
-    let feeds = [Feed {
-        module: &boards,
-        version: shared::VERSION,
-        resource_prefix: shared::PREFIX,
-        audience: shared::AUDIENCE,
-    }];
     let time = now();
     let write =
         |database: &mut Database,
@@ -182,7 +193,7 @@ fn run(
             let subscribe = command == "sync-subscribe";
             write(database, &|tx| {
                 if subscribe {
-                    bbsbox_sync::subscribe(tx, &feeds, &node, &rest[1])?;
+                    bbsbox_sync::subscribe(tx, feeds, &node, &rest[1])?;
                 } else {
                     bbsbox_sync::unsubscribe(tx, &node, &rest[1])?;
                 }
@@ -224,18 +235,60 @@ fn run(
                 .map_err(|e: CommandError| e.0)?;
             serde_json::json!({"format": "bbsbox.shared-board/v1", "resource": resource})
         }
+        "shared-board-post" => {
+            let (resource, event) = database
+                .write(Class::Content, 256 * 1024, |tx| {
+                    let account = bbsbox_identity::account_by_username(tx, &rest[0])
+                        .map_err(|e| CommandError(format!("{e:?}")))?;
+                    boards
+                        .record(
+                            tx,
+                            signer,
+                            &account,
+                            Some(&rest[1]),
+                            SharedChange::Thread {
+                                title: &rest[2],
+                                text: &rest[3],
+                            },
+                            time,
+                        )
+                        .map_err(|e| CommandError(format!("{e:?}")))
+                })
+                .map_err(|e: CommandError| e.0)?;
+            serde_json::json!({"format": "bbsbox.shared-post/v1", "resource": resource, "id": bbsbox_sync::hex(event.bytes())})
+        }
+        "shared-board-posts" => {
+            let posts = database
+                .write(Class::Control, 64 * 1024, |tx| {
+                    shared::posts(tx, &rest[0]).map_err(|e| CommandError(format!("{e:?}")))
+                })
+                .map_err(|e: CommandError| e.0)?;
+            serde_json::json!({
+                "format": "bbsbox.shared-posts/v1",
+                "resource": rest[0],
+                "posts": posts.into_iter().map(|p| serde_json::json!({
+                    "id": bbsbox_sync::hex(p.id.bytes()),
+                    "thread": bbsbox_sync::hex(p.thread.bytes()),
+                    "node": bbsbox_sync::hex(&p.node),
+                    "username": p.username,
+                    "title": p.title,
+                    "text": p.text,
+                    "created_at": p.created_at,
+                })).collect::<Vec<_>>(),
+            })
+        }
         "lump-export" => {
             let node = node_arg(&rest[0])?;
             let path = output.ok_or("Output file is required")?;
-            let lump = bbsbox_pigeon::export(database, signer, &feeds, &node, time)?;
+            let lump = bbsbox_pigeon::export(database, signer, feeds, &node, time)?;
             write_new(&path, &lump.bytes)?;
             serde_json::json!({"format": "bbsbox.lump-export/v1", "file": path, "dispatch": lump.dispatch, "events": lump.events, "manifest_hash": bbsbox_sync::hex(&lump.manifest_hash)})
         }
         "lump-import" => {
             let lump = input.ok_or("Lump file is required")?;
             let path = output.ok_or("Receipt output file is required")?;
-            let report = bbsbox_pigeon::import(database, signer, &feeds, &lump, time)?;
-            let receipt = bbsbox_pigeon::receipt(database, signer, &feeds, &lump, time)?;
+            let report = bbsbox_pigeon::import(database, signer, feeds, &lump, time)?;
+            let receipt = bbsbox_pigeon::receipt(database, signer, feeds, &lump, time)?;
             write_new(&path, &receipt)?;
             serde_json::json!({
                 "format": "bbsbox.lump-import/v1",

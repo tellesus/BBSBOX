@@ -18,6 +18,7 @@ fn config(directory: &std::path::Path) -> Config {
         certificate: directory.join("server.pem"),
         certificate_key: directory.join("server-key.pem"),
         welcome: None,
+        peers: vec![],
     }
 }
 #[test]

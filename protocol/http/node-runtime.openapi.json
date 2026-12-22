@@ -12,6 +12,23 @@
         }
       }
     },
+    "/api/v1/sync": {
+      "post": {
+        "operationId": "peerExchange",
+        "summary": "Answer one signed M15 exchange request from a pinned peer node",
+        "description": "The CBOR body is signed by the calling node and names this node; the answer is signed by this node and binds the request hash (crates/sync/src/protocol.rs).",
+        "requestBody": {"required": true, "content": {"application/cbor": {"schema": {"type": "string", "format": "binary"}}}},
+        "responses": {
+          "200": {"description": "Signed answer", "content": {"application/cbor": {"schema": {"type": "string", "format": "binary"}}}},
+          "400": {"description": "Malformed exchange request"},
+          "403": {"description": "Caller is not a pinned, enabled peer, or its signature is wrong"},
+          "413": {"description": "Request exceeds the exchange message limit"},
+          "415": {"description": "Body is not application/cbor"},
+          "421": {"description": "Request authority does not match this configured node"},
+          "503": {"description": "Node storage is busy; retry later"}
+        }
+      }
+    },
     "/api/v1/session": {
       "get": {
         "operationId": "currentSession",

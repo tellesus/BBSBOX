@@ -27,6 +27,7 @@ pub mod cli;
 pub mod federation;
 mod games;
 pub mod operator;
+pub mod peering;
 pub mod release_operator;
 mod session;
 pub mod welcome;
@@ -81,6 +82,9 @@ pub struct Config {
     pub certificate_key: PathBuf,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub welcome: Option<welcome::Welcome>,
+    /// Pinned peers this node dials over HTTPS for live exchange (M15).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub peers: Vec<peering::PeerLink>,
 }
 impl Config {
     pub fn read(path: &Path) -> Result<Self> {
@@ -125,6 +129,7 @@ impl Config {
         if let Some(welcome) = &self.welcome {
             welcome.validate(self.bind.port())?;
         }
+        peering::validate(&self.peers)?;
         if self.additional_origins.len() > 8 {
             return Err("at most eight additional local origins are supported".into());
         }
@@ -317,6 +322,15 @@ impl Runtime {
     pub fn info(&self) -> &NodeInfo {
         &self.info
     }
+    /// Runs one live exchange with a pinned peer through the running writer. Blocking: call it
+    /// from a blocking thread. The background dialers use the same path over HTTPS.
+    pub fn exchange_with_peer(
+        &self,
+        node: [u8; 32],
+        transport: &mut dyn bbsbox_sync::protocol::Transport,
+    ) -> std::result::Result<bbsbox_sync::protocol::ExchangeReport, String> {
+        peering::exchange_once(self.writer.handle(), self.signer.clone(), node, transport)
+    }
     pub async fn shutdown(self) -> Result<()> {
         tokio::task::spawn_blocking(move || self.writer.shutdown()).await??;
         Ok(())
@@ -410,6 +424,10 @@ pub fn app(config: &Config, runtime: &Runtime) -> Result<Router> {
     Ok(Router::new()
         .route("/api/v1/node", get(health))
         .with_state(state.clone())
+        .merge(peering::router(
+            runtime.writer.handle(),
+            runtime.signer.clone(),
+        ))
         .merge(session::router(
             config,
             runtime.writer.handle(),
@@ -461,6 +479,8 @@ async fn serve_existing_with_game_backend(
         &config.certificate_key,
     )
     .await?;
+    // Peer CAs are read up front too, so a bad peer entry fails before serving.
+    let peer_links = peering::prepare(&config.peers)?;
     // Bind every configured address before activating any HTTP service. A partial
     // listener set must never advertise readiness after another bind fails.
     let mut prepared = Vec::new();
@@ -501,6 +521,7 @@ async fn serve_existing_with_game_backend(
         }
     }
     println!("BBSBOX {} at {}", runtime.info().node_id, config.origin);
+    let dialers = peering::start(peer_links, runtime.writer.handle(), runtime.signer.clone());
     let mut outcome: Result<()> = tokio::select! {
         result = stop_signal() => result,
         result = servers.join_next() => match result.expect("at least one server") {
@@ -508,6 +529,7 @@ async fn serve_existing_with_game_backend(
             Err(error) => Err(error.into()),
         },
     };
+    dialers.stop().await;
     for handle in handles {
         handle.graceful_shutdown(Some(Duration::from_secs(10)));
     }

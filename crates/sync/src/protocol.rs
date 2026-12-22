@@ -520,6 +520,34 @@ impl Client<'_> {
     }
 }
 
+/// Short write turns on the node database for an exchange. The exchange never holds a turn
+/// across a network call, so a running node keeps serving its users (and can answer the same peer)
+/// while it dials. Each turn also receives the node's compiled feeds.
+pub trait Store {
+    fn turn<T: Send + 'static>(&mut self, work: Turn<T>) -> Result<T>;
+}
+pub type Turn<T> = Box<dyn FnOnce(&mut Database, &[Feed<'_>]) -> Result<T> + Send>;
+
+/// Direct access for a caller that already owns the database (cold commands and tests).
+pub struct Direct<'d, 'f> {
+    pub database: &'d mut Database,
+    pub feeds: &'f [Feed<'f>],
+}
+impl Store for Direct<'_, '_> {
+    fn turn<T: Send + 'static>(&mut self, work: Turn<T>) -> Result<T> {
+        work(self.database, self.feeds)
+    }
+}
+
+fn control<S: Store + ?Sized, T: Send + 'static>(
+    store: &mut S,
+    work: impl FnOnce(&rusqlite::Transaction<'_>, &[Feed<'_>]) -> Result<T> + Send + 'static,
+) -> Result<T> {
+    store.turn(Box::new(move |database, feeds| {
+        database.write(Class::Control, 64 * 1024, |tx| work(tx, feeds))
+    }))
+}
+
 /// Runs one full two-way exchange with a pinned peer: handshake, then for every negotiated
 /// resource pull (inventory → want → import) and push (summary → deliver). Each imported chunk
 /// commits separately, so an interrupted exchange keeps its progress and a rerun resumes.
@@ -531,10 +559,31 @@ pub fn exchange(
     transport: &mut dyn Transport,
     local_time: i64,
 ) -> Result<ExchangeReport> {
-    let (peer, local) = database.write(Class::Control, 64 * 1024, |tx| {
-        let peer = enabled_peer(tx, peer_node)?;
-        let local = subscriptions(tx, peer_node)?;
-        Ok::<_, Error>((peer, local))
+    exchange_with(
+        &mut Direct { database, feeds },
+        signer,
+        feeds,
+        peer_node,
+        transport,
+        local_time,
+    )
+}
+
+/// [`exchange`] over any [`Store`]. `feeds` here only advertises module versions and maps
+/// resources to feeds; database work uses the feeds each turn receives.
+pub fn exchange_with<S: Store + ?Sized>(
+    store: &mut S,
+    signer: &NodeSigner,
+    feeds: &[Feed<'_>],
+    peer_node: &[u8; 32],
+    transport: &mut dyn Transport,
+    local_time: i64,
+) -> Result<ExchangeReport> {
+    let node = *peer_node;
+    let (peer, local) = control(store, move |tx, _| {
+        let peer = enabled_peer(tx, &node)?;
+        let local = subscriptions(tx, &node)?;
+        Ok((peer, local))
     })?;
     let mut client = Client {
         signer,
@@ -557,9 +606,12 @@ pub fn exchange(
         transfer: "sync:pull".into(),
     };
     for resource in &negotiated.scopes {
-        let feed = feed_for(feeds, resource).ok_or(Error::Protocol("feed"))?;
+        feed_for(feeds, resource).ok_or(Error::Protocol("feed"))?;
         // Pull what we lack.
-        let have = database.write(Class::Control, 64 * 1024, |tx| summary(tx, feed, resource))?;
+        let r = resource.clone();
+        let have = control(store, move |tx, feeds| {
+            summary(tx, feed_for(feeds, &r).ok_or(Error::Protocol("feed"))?, &r)
+        })?;
         let mut after = None;
         loop {
             let Response::Inventory { positions, next } = client.call(Request::Inventory {
@@ -573,7 +625,7 @@ pub fn exchange(
             if positions.len() > PAGE {
                 return Err(Error::Protocol("inventory_too_large"));
             }
-            let mut wanted = database.write(Class::Control, 64 * 1024, |tx| {
+            let mut wanted = control(store, move |tx, _| {
                 let mut out = Vec::new();
                 for (_, _, id) in &positions {
                     let id = EventId::from_bytes(id.array().ok_or(Error::Protocol("id"))?);
@@ -581,7 +633,7 @@ pub fn exchange(
                         out.push(id);
                     }
                 }
-                Ok::<_, Error>(out)
+                Ok(out)
             })?;
             while !wanted.is_empty() {
                 let Response::Items { items } = client.call(Request::Want {
@@ -597,17 +649,26 @@ pub fn exchange(
                 if bytes > MAX_CHUNK_BYTES {
                     return Err(Error::Protocol("chunk_too_large"));
                 }
-                let pulled = database.write(Class::Content, growth(bytes), |tx| {
-                    let allowed = |connection: &rusqlite::Connection, r: &str| -> Result<bool> {
-                        Ok(r == resource && subscribed(connection, &peer.node, r)?)
-                    };
-                    import(tx, feeds, &delivery, &allowed, &negotiated.declined, &items)
-                })?;
-                report.pulled.add(&pulled);
                 let got: Vec<EventId> = items
                     .iter()
                     .map(|item| EventId::from_bytes(Sha256::digest(&item.envelope.0).into()))
                     .collect();
+                let (r, d, declined, node) = (
+                    resource.clone(),
+                    delivery.clone(),
+                    negotiated.declined.clone(),
+                    peer.node,
+                );
+                let pulled = store.turn(Box::new(move |database, feeds| {
+                    database.write(Class::Content, growth(bytes), |tx| {
+                        let allowed =
+                            |connection: &rusqlite::Connection, x: &str| -> Result<bool> {
+                                Ok(x == r && subscribed(connection, &node, x)?)
+                            };
+                        import(tx, feeds, &d, &allowed, &declined, &items)
+                    })
+                }))?;
+                report.pulled.add(&pulled);
                 wanted.retain(|id| !got.contains(id));
             }
             match next {
@@ -625,13 +686,16 @@ pub fn exchange(
         let theirs = summary_from_wire(&have)?;
         let mut after = None;
         loop {
-            let (positions, next) = database.write(Class::Control, 64 * 1024, |tx| {
-                inventory(tx, feed, resource, &theirs, after, PAGE)
+            let (r, t) = (resource.clone(), theirs.clone());
+            let (positions, next) = control(store, move |tx, feeds| {
+                let feed = feed_for(feeds, &r).ok_or(Error::Protocol("feed"))?;
+                inventory(tx, feed, &r, &t, after, PAGE)
             })?;
             let mut ids: Vec<EventId> = positions.iter().map(|p| p.id).collect();
             while !ids.is_empty() {
-                let batch = database.write(Class::Control, 64 * 1024, |tx| {
-                    items(tx, feeds, &peer.node, &ids, MAX_CHUNK_BYTES)
+                let (wanted, node) = (ids.clone(), peer.node);
+                let batch = control(store, move |tx, feeds| {
+                    items(tx, feeds, &node, &wanted, MAX_CHUNK_BYTES)
                 })?;
                 if batch.is_empty() {
                     break;
@@ -655,8 +719,9 @@ pub fn exchange(
         }
     }
     client.call(Request::Bye)?;
-    database.write(Class::Control, 64 * 1024, |tx| {
-        record_contact(tx, &peer.node, "online", local_time, "exchanged")
+    let node = peer.node;
+    control(store, move |tx, _| {
+        record_contact(tx, &node, "online", local_time, "exchanged")
     })?;
     Ok(report)
 }

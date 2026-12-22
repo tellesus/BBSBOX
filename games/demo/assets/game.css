@@ -1,7 +1,102 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
-:root { color-scheme: dark; background: #000; color: #f5f5f5; font: 1rem system-ui, sans-serif; }
-main { max-width: 36rem; margin: 2rem auto; padding: 1rem; }
-.actions { display: flex; flex-wrap: wrap; gap: .5rem; }
-button { min-height: 44px; border: 1px solid #00e5ff; color: #00e5ff; background: #000; padding: .5rem 1rem; border-radius: .25rem; }
-button:disabled { opacity: .5; }
-button:focus-visible { outline: 2px solid #ff4fd8; outline-offset: 3px; }
+/* Deepwell runs on its own sandboxed origin, so it carries its own copy of the BBS terminal look. */
+:root {
+  color-scheme: dark;
+  --background: #000;
+  --text: #f5f5f5;
+  --accent: #00e5ff;
+  --secondary-accent: #ff4fd8;
+  --gold: #ffd166;
+  --danger: #ff5c5c;
+  --good: #7dff9b;
+  --dim: color-mix(in srgb, var(--text) 68%, var(--background));
+  --line: color-mix(in srgb, var(--accent) 42%, var(--background));
+  --faint: color-mix(in srgb, var(--accent) 20%, var(--background));
+  --panel: color-mix(in srgb, var(--accent) 5%, var(--background));
+  --glow: color-mix(in srgb, var(--accent) 55%, transparent);
+  --mono: ui-monospace, "Cascadia Mono", "Cascadia Code", "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace;
+  font: 100%/1.55 var(--mono);
+  color: var(--text);
+  background: var(--background);
+  accent-color: var(--accent);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: radial-gradient(ellipse 120% 60% at 50% -10%, var(--faint), transparent 70%), var(--background);
+}
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(to bottom, transparent 0 2px, rgb(0 0 0 / .14) 2px 3px);
+}
+main { width: min(100% - 1.5rem, 46rem); margin: 1rem auto 3rem; }
+h1, h2 { font-size: 1rem; letter-spacing: .15em; text-transform: uppercase; color: var(--accent); margin: 0 0 .5rem; }
+h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.logo {
+  margin: 0;
+  color: var(--accent);
+  text-shadow: 0 0 .5em var(--glow), 2px 2px 0 var(--secondary-accent);
+  font-size: clamp(.45rem, 2.6vw, 1.05rem);
+  line-height: 1.15;
+  overflow: hidden;
+}
+.tagline { color: var(--dim); margin: .5rem 0 1rem; }
+.panel {
+  border: 3px double var(--line);
+  background: var(--panel);
+  padding: .75rem 1rem;
+  margin-block: .75rem;
+}
+.dim { color: var(--dim); }
+.notice:empty { display: none; }
+.notice { border-left: 3px solid var(--secondary-accent); padding: .25rem .75rem; color: var(--secondary-accent); }
+.stats { display: grid; grid-template-columns: max-content 1fr; gap: .1rem 1rem; margin: 0; }
+.stats dt { color: var(--dim); }
+.stats dt::after { content: ":"; }
+.stats dd { margin: 0; overflow-wrap: anywhere; }
+.bar { white-space: pre; }
+.bar .full { color: var(--good); }
+.bar.low .full { color: var(--danger); }
+.bar.oil .full { color: var(--gold); }
+.bar.foe .full { color: var(--danger); }
+.bar.xp .full { color: var(--accent); }
+.bar .empty { color: color-mix(in srgb, var(--text) 25%, var(--background)); }
+.gold { color: var(--gold); }
+.fight { border-color: var(--danger); }
+.fight h2 { color: var(--danger); }
+.log ol { list-style: none; margin: 0; padding: 0; }
+.log li::before { content: "> "; content: "> " / ""; color: var(--secondary-accent); }
+.log li:last-child { color: var(--accent); }
+.news { list-style: none; padding: 0; margin: 0; }
+.news li { border-bottom: 1px dashed var(--faint); padding-block: .2rem; }
+.news .day { color: var(--dim); margin-right: .5rem; }
+.menu { display: flex; flex-wrap: wrap; gap: .5rem; }
+button, select, input {
+  font: inherit;
+  min-height: 44px;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  background: var(--background);
+  padding: .4rem .8rem;
+}
+input { color: var(--text); }
+button:hover:not(:disabled) { background: var(--faint); }
+button:disabled { opacity: .45; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--secondary-accent); outline-offset: 3px; }
+.key { color: var(--secondary-accent); text-decoration: underline; font-weight: 700; }
+.inline { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .75rem; }
+.keys { font-size: .85rem; margin: .75rem 0 0; }
+.table { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: .2rem .5rem; border-bottom: 1px dashed var(--faint); }
+th { color: var(--dim); font-weight: 400; }
+tr.you td { color: var(--accent); }
+@media (prefers-reduced-motion: no-preference) {
+  .fight { animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 1rem color-mix(in srgb, var(--danger) 35%, transparent); } }
+}

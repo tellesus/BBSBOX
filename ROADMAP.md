@@ -1,6 +1,6 @@
 # BBSBOX roadmap
 
-Updated 2026-12-07. This is the one plan for the project. What is actually done and verified lives in [STATUS](STATUS.md).
+Updated 2026-12-22. This is the one plan for the project. What is actually done and verified lives in [STATUS](STATUS.md).
 
 ## How the docs fit together
 
@@ -22,7 +22,7 @@ Rules, kept short on purpose:
 
 ## Where we are
 
-The local node software for M01–M12 is built and passes CI: offline Debian appliance, storage, identity, signed events, boards and mail, directory, feeds and events, clans, files, the game host, updates and backup. The Windows trusted client reached a signed checkpoint under M13. Nothing has run yet on a physical appliance, a real router or a phone. Two running nodes now exchange shared-board posts over HTTPS on one machine; no exchange has crossed two physical machines yet. The plan below goes after that gap first.
+The local node software for M01–M12 is built and passes CI: offline Debian appliance, storage, identity, signed events, boards and mail, directory, feeds and events, clans, files, the game host, updates and backup. The Windows trusted client reached a signed checkpoint under M13. Nothing has run yet on a physical appliance, a real router or a phone. Two running nodes now exchange shared-board posts over HTTPS on one machine; no exchange has crossed two physical machines yet. The first full game, Deepwell, runs on the game host, and an early operator-only version of Game Passports (M18) moves a character between nodes. The plan below goes after that gap first.
 
 ## Milestones
 
@@ -54,7 +54,7 @@ M15 slice C and the rest of M16: encrypted forum and case traffic over links and
 
 ### 7. Games across nodes and the pilot (gate G4)
 
-M18 portable characters and Game Passports, then M19: a real mesh and a neighborhood pilot.
+M18 portable characters and Game Passports (operator import exists; owner-signed import, game-master approval and transport between nodes remain), then M19: a real mesh and a neighborhood pilot.
 
 ### 8. Optional modules (gate G5)
 

@@ -10,11 +10,12 @@ use axum::{
 use bbsbox_credentials::NodeId;
 use bbsbox_game_host::{
     Component, Manifest,
-    protocol::{Move, Operation, Reason, ResultBody, State as GameState},
+    passport::{self, Issued},
+    protocol::{Action, Operation, Reason, ResultBody, State as GameState},
     sessions::{Authorized, PlayerId, Registry, Secret},
     worker::Worker,
 };
-use bbsbox_identity::{Auth, LocalAccountId, session::Mutation};
+use bbsbox_identity::{Auth, LocalAccountId, node::NodeSigner, session::Mutation};
 use bbsbox_profiles::components::{Link, Provider};
 use bbsbox_storage::clock::SystemClock;
 use serde::{Deserialize, Serialize};
@@ -230,6 +231,7 @@ pub(crate) struct Service {
     pub origin: String,
     database: PathBuf,
     node: NodeId,
+    signer: Arc<NodeSigner>,
     manifest: Manifest,
     worker: Arc<Mutex<Worker>>,
     sessions: Mutex<Registry<Arc<LaunchAuthority>>>,
@@ -261,9 +263,10 @@ impl Service {
     pub fn start(
         origin: String,
         database: PathBuf,
-        node: NodeId,
+        signer: Arc<NodeSigner>,
         backend: Backend,
     ) -> crate::Result<Self> {
+        let node = signer.id();
         let manifest = bundled_manifest()?;
         let worker = match backend {
             Backend::Development => bundled_worker(&database, &manifest, true)?.1,
@@ -273,6 +276,7 @@ impl Service {
             origin,
             database,
             node,
+            signer,
             manifest,
             worker: Arc::new(Mutex::new(worker)),
             sessions: Mutex::new(Registry::new(Arc::new(SystemClock::default()))),
@@ -308,6 +312,13 @@ impl Service {
     }
 
     async fn call(&self, scope: Scope, operation: Operation) -> Result<GameState, Problem> {
+        match self.call_raw(scope, operation).await? {
+            ResultBody::State { state } => Ok(state),
+            _ => Err(Problem::Unavailable),
+        }
+    }
+
+    async fn call_raw(&self, scope: Scope, operation: Operation) -> Result<ResultBody, Problem> {
         let permit = self
             .work
             .clone()
@@ -327,9 +338,8 @@ impl Service {
         .await
         .map_err(|_| Problem::Unavailable)??;
         match result {
-            ResultBody::State { state } => Ok(state),
-            ResultBody::Refused { reason } => Err(Problem::Game(reason)),
-            _ => Err(Problem::Unavailable),
+            ResultBody::Refused { reason, detail } => Err(Problem::Game(reason, detail)),
+            other => Ok(other),
         }
     }
 }
@@ -365,12 +375,10 @@ pub(crate) fn profile_provider(service: Arc<Service>) -> Provider<Vec<Link>> {
         let Some(ResultBody::State { state }) = result else {
             return Ok(vec![]);
         };
-        Ok(Link::new(
-            &format!("Dungeon demo · Explorer {}", state.seat + 1),
-            "/games/",
-        )
-        .into_iter()
-        .collect())
+        Ok(bbsbox_game_host::protocol::summary(&state)
+            .and_then(|text| Link::new(&format!("Deepwell · {text}"), "/games/"))
+            .into_iter()
+            .collect())
     })
 }
 
@@ -392,6 +400,7 @@ pub(super) fn router(service: Arc<Service>) -> Router {
         .route("/game/v1/state", get(read))
         .route("/game/v1/groups", get(groups))
         .route("/game/v1/play", post(play))
+        .route("/game/v1/passport", post(export_passport))
         .layer(DefaultBodyLimit::max(2048))
         .with_state(service)
 }
@@ -531,7 +540,9 @@ async fn read(
 #[serde(deny_unknown_fields)]
 struct Play {
     command: String,
-    action: Move,
+    action: String,
+    #[serde(default)]
+    arg: Option<String>,
 }
 
 async fn play(
@@ -552,6 +563,13 @@ async fn play(
     }
     let mut command = [0; 16];
     hex::decode_to_slice(&input.command, &mut command).map_err(|_| StatusCode::BAD_REQUEST)?;
+    let action = Action {
+        verb: input.action,
+        arg: input.arg,
+    };
+    if !action.valid() {
+        return Err(StatusCode::BAD_REQUEST);
+    }
     Ok(
         match service
             .call(
@@ -559,7 +577,7 @@ async fn play(
                 Operation::Act {
                     player,
                     command,
-                    action: input.action,
+                    action,
                 },
             )
             .await
@@ -570,39 +588,97 @@ async fn play(
     )
 }
 
+/// Sign a game-issued character snapshot as this node's Game Passport and hand it to the player.
+async fn export_passport(
+    State(service): State<Arc<Service>>,
+    headers: HeaderMap,
+) -> Result<Response, StatusCode> {
+    require_origin(&headers, &service)?;
+    let scope = service.scope(&headers)?;
+    let player = scope.player;
+    let mut export = [0; 16];
+    rand_core::RngCore::fill_bytes(&mut rand_core::OsRng, &mut export);
+    let issued = match service
+        .call_raw(scope, Operation::ExportCharacter { player, export })
+        .await
+    {
+        Ok(ResultBody::Exported {
+            passport_schema,
+            character,
+            predecessor,
+            snapshot,
+        }) => Issued {
+            passport_schema,
+            character,
+            predecessor,
+            snapshot,
+        },
+        Ok(_) => return Ok(Problem::Unavailable.into_response()),
+        Err(problem) => return Ok(problem.into_response()),
+    };
+    let signer = &service.signer;
+    let issued_at = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+        .as_millis() as i64;
+    let passport = passport::issue(
+        &service.manifest,
+        signer.id(),
+        signer.public(),
+        player,
+        export,
+        issued_at,
+        issued,
+        |message| {
+            signer
+                .sign_current(signer.incarnation(), message)
+                .map_err(|_| passport::Error::BadSignature)
+        },
+    )
+    .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+    Ok(Json(passport).into_response())
+}
+
 enum Problem {
     Unavailable,
     Access(StatusCode),
-    Game(Reason),
+    Game(Reason, Option<String>),
 }
 
 impl IntoResponse for Problem {
     fn into_response(self) -> Response {
-        let (code, message) = match self {
+        let (reason, detail) = match self {
             Self::Access(code) => return code.into_response(),
-            Self::Unavailable | Self::Game(Reason::Unavailable) => {
-                (StatusCode::SERVICE_UNAVAILABLE, "Game worker unavailable")
-            }
-            Self::Game(Reason::Full) => (StatusCode::CONFLICT, "Both game seats are occupied"),
-            Self::Game(Reason::Waiting) => (StatusCode::CONFLICT, "Waiting for a second player"),
-            Self::Game(Reason::OutOfTurn) => {
-                (StatusCode::CONFLICT, "It is the other player's turn")
-            }
-            Self::Game(Reason::InvalidMove) => (StatusCode::CONFLICT, "That move is unavailable"),
-            Self::Game(Reason::Finished) => (StatusCode::CONFLICT, "The run is complete"),
-            Self::Game(Reason::ChangedRetry) => (
+            Self::Unavailable => (Reason::Unavailable, None),
+            Self::Game(reason, detail) => (reason, detail),
+        };
+        let (code, fallback) = match reason {
+            Reason::Unavailable => (StatusCode::SERVICE_UNAVAILABLE, "Game worker unavailable"),
+            Reason::Full => (StatusCode::CONFLICT, "The game is full"),
+            Reason::Waiting => (StatusCode::CONFLICT, "Waiting for another player"),
+            Reason::OutOfTurn => (StatusCode::CONFLICT, "It is another player's turn"),
+            Reason::InvalidMove => (StatusCode::CONFLICT, "That move is unavailable"),
+            Reason::Finished => (StatusCode::CONFLICT, "The run is complete"),
+            Reason::ChangedRetry => (
                 StatusCode::CONFLICT,
                 "The saved request used a different move",
             ),
-            Self::Game(Reason::Paused) => (
+            Reason::Paused => (
                 StatusCode::SERVICE_UNAVAILABLE,
                 "Game paused for a checkpoint",
             ),
-            Self::Game(Reason::NotJoined) => (StatusCode::FORBIDDEN, "Open the game from BBSBOX"),
-            Self::Game(Reason::Unsupported) => {
-                (StatusCode::BAD_REQUEST, "Game request unsupported")
-            }
+            Reason::NotJoined => (StatusCode::FORBIDDEN, "Open the game from BBSBOX"),
+            Reason::Unsupported => (StatusCode::BAD_REQUEST, "Game request unsupported"),
+            Reason::Incompatible => (StatusCode::CONFLICT, "The passport cannot be used here"),
         };
+        // A game may explain a refusal in its own words; keep it short and plain.
+        let message = detail
+            .filter(|text| {
+                !text.is_empty()
+                    && text.len() <= bbsbox_game_host::protocol::MAX_TEXT
+                    && !text.chars().any(char::is_control)
+            })
+            .unwrap_or_else(|| fallback.to_owned());
         (code, Json(serde_json::json!({ "message": message }))).into_response()
     }
 }

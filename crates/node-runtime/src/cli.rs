@@ -28,6 +28,16 @@ pub async fn run(
     if args
         .first()
         .and_then(|s| s.to_str())
+        .is_some_and(crate::passports::is_command)
+    {
+        let result =
+            tokio::task::spawn_blocking(move || crate::passports::command(&args)).await??;
+        println!("{}", serde_json::to_string(&result)?);
+        return Ok(());
+    }
+    if args
+        .first()
+        .and_then(|s| s.to_str())
         .is_some_and(|s| s.starts_with("release-"))
     {
         let result =

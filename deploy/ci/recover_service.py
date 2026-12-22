@@ -105,8 +105,8 @@ def exercise(source,fixture,verifier,root,output,game_node=False):
     if game_node:
         game=root/'var/lib/bbsbox-game/state.sqlite'
         with closing(sqlite3.connect(game.as_uri()+'?mode=ro',uri=True)) as database:
-            assert database.execute('SELECT chamber FROM dungeon').fetchone()==(1,)
-            assert database.execute('SELECT count(*) FROM players').fetchone()==(2,)
+            assert database.execute('SELECT deeds FROM world').fetchone()==(1,)
+            assert database.execute('SELECT count(*) FROM characters').fetchone()==(2,)
             assert database.execute('SELECT count(*) FROM receipts').fetchone()==(1,)
         game_maintenance_context(root,fixture)
     def verify_boot(pid,guest,node):
@@ -134,14 +134,14 @@ def exercise(source,fixture,verifier,root,output,game_node=False):
             rolled=json.loads(boot_service.enter(pid,guest,['/usr/bin/python3','/src/deploy/rollback_release.py','--operation',update['operation'],'--identity-file',key,'--reason','Restore matching game and core snapshot'],timeout=300).stdout)
             assert rolled['state']=='rolled-back' and rolled['highest_sequence']==7
             with closing(sqlite3.connect(game.as_uri()+'?mode=ro',uri=True)) as database:
-                assert database.execute('SELECT chamber FROM dungeon').fetchone()==(1,)
+                assert database.execute('SELECT deeds FROM world').fetchone()==(1,)
             newer='/var/lib/bbsbox-maintenance/updates/'+rolled['operation']+'/displaced-before.age'
             retained='/root/bbsbox-ci-game-update-retained'
             restored=boot_service.enter(pid,guest,['/opt/bbsbox/releases/'+update['release_id']+'/bbsbox-node','restore-game-node','--archive',newer,'--node',node,'--identity-file',key,'--output',retained,'--staging','/var/lib/bbsbox-maintenance'],timeout=120)
             assert json.loads(restored.stdout)['state']=='recovery-required'
             newer_save=guest/retained.lstrip('/')/'games/dungeon-demo/state.sqlite'
             with closing(sqlite3.connect(newer_save.as_uri()+'?mode=ro',uri=True)) as database:
-                assert database.execute('SELECT chamber FROM dungeon').fetchone()==(2,)
+                assert database.execute('SELECT deeds FROM world').fetchone()==(2,)
             result.update(highest_sequence=7,game_update=True,game_rollback=True,newer_game_saved_separately=True)
         else:
             result['scheduled_backup']=backup_schedule_cases.exercise(pid,guest,node)

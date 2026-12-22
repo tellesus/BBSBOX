@@ -1,15 +1,15 @@
 # BBSBOX status
 
-Updated 2026-12-08 · `main` at `a7e8b26` · Current milestone: **1. Real hardware check** in the [roadmap](ROADMAP.md).
+Updated 2026-12-22 · `main` with PRs #9 and #10 merged · Current milestone: **1. Real hardware check** in the [roadmap](ROADMAP.md).
 
 Rewrite this file when work lands; don't append. History is in git and PRs, and the frozen [work ledger](docs/archive/process-2026-11/WORK_LEDGER.md) holds the detailed record through 2026-11-08.
 
 ## Health
 
-- **CI:** both workflows passed on the PR #3 head `9f71fd5`, whose tree is identical to `main` at `a7e8b26`.
-- **Local:** `cargo test --workspace --locked` passes on Linux, 264 tests (checked 2026-12-08).
-- **Never tested yet:** a physical appliance, a real router or radio, any phone, two real nodes exchanging data, a real Pigeon trip.
-- **Landed 2026-12-08:** PRs #4 (one roadmap and status), #5 (Maud page templates, `client/` layout), #2 (G1 phone fixes, [field-test runbook](deploy/G1_FIELD_TEST.md)), #6 (plain-HTTP welcome page for the node CA) and #3 (M15/M16 public A–B).
+- **CI:** both workflows passed on PR #9 (`1917a66`) and PR #10 (`1b03dac`) separately, and run again on the PR that combined them.
+- **Local:** with both combined, `cargo test --workspace --locked` passes on Linux, 275 tests, and clippy is clean (checked 2026-12-22).
+- **Never tested yet:** a physical appliance, a real router or radio, any phone, two physical nodes exchanging data (two processes on one machine do), a real Pigeon trip.
+- **Landed 2026-12-22:** PRs #9 (live node-to-node exchange over HTTPS) and #10 (Deepwell door game, early Game Passports). PR #8 (terminal-style web theme) landed 2026-12-08.
 
 ## Modules
 

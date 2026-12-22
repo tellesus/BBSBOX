@@ -85,7 +85,7 @@ impl Worker {
         socket.set_nonblocking(true)?;
         socket.connect(&SockAddr::unix(path)?)?;
         socket.set_nonblocking(false)?;
-        let socket = UnixStream::from(socket);
+        let socket = UnixStream::from(std::os::fd::OwnedFd::from(socket));
         Self::start(
             Transport::Socket(socket.try_clone()?),
             socket.try_clone()?,
